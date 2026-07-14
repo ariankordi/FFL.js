@@ -721,13 +721,15 @@ function updateCharModelIcon() {
 	if (!currentCharModel || !modelIconElement) {
 		return;
 	}
+	const camera = ModelIcon.getCamera();
+	// camera.position.multiplyScalar(0.1);
 
 	/** Asynchronously make the CharModel icon. */
 	(async () => {
 		// Yield to the event loop, allowing the UI to update.
 		await new Promise(resolve => setTimeout(resolve, 0));
 		ModelIcon.create(currentCharModel, renderer,
-			{ canvas: modelIconElement, scene: getSceneWithLights() });
+			{ canvas: modelIconElement, camera, scene: getSceneWithLights() });
 	})();
 }
 
@@ -891,6 +893,8 @@ function loadCharacterButtons() {
 	/** Create a custom camera with 45 degrees FOV. */
 	const camera = new THREE.PerspectiveCamera(45, 1, 50, 1000);
 	camera.position.set(0, 34, 110);
+	const desc = Object.assign({}, FFLCharModelDescDefault);
+	desc.resolution = defaultTextureResolution;
 
 	/**
 	 * Asynchronously makes a CharModel icon.
@@ -904,7 +908,7 @@ function loadCharacterButtons() {
 		let model;
 		try {
 			const dataU8 = parseHexOrBase64ToBytes(data);
-			model = new CharModel(ffl, dataU8, null, materials[activeMaterialClassName]);
+			model = new CharModel(ffl, dataU8, desc, materials[activeMaterialClassName]);
 			model.initTextures(renderer,
 				getTextureMaterial(materials[activeMaterialClassName]));
 

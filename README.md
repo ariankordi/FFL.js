@@ -18,9 +18,8 @@ JavaScript bindings to use FFL, the Wii U Mii renderer decompilation, in Three.j
 * Compatibility
   - Implemented in JSDoc annotated and fully typed JavaScript calling into FFL in WASM.
     * Just ESM import `ffl.js` and materials. In dist/ there are `.d.ts` definitions and browser non-module versions.
-    * Base library is 140 KB minified.
-    <!-- 140 = ffl.browser.min.js = 38.5 + ffl-emscripten.js = 12.5 + ffl-emscripten.wasm = 86.4 -->
-    <!-- (ffl-emscripten built with em_inflate without checksum) -->
+    * Base library is 130 KB minified.
+    <!-- 130 ~= ffl.browser.min.js = 38.5 + ffl-emscripten.js = 5 + ffl-emscripten.wasm = 84.2 -->
   - Tested from Three.js r144 up to r183 (latest as of writing), WebGL 1/2 and WebGPU.
     * For WebGPU, use [`FFLShaderNodeMaterial`](materials/FFLShaderNodeMaterial.js). For r152 and later, opt out of sRGB by following the link above.
 
@@ -116,30 +115,23 @@ This library depends on FFL built for Emscripten (in WASM). **NOTE** that this i
 
 1. You will need to make sure [emsdk](https://emscripten.org/docs/tools_reference/emsdk.html) is installed and you can build binaries with Emscripten. This is mostly left as an exercise to the reader, but don't forget to activate your emsdk environment before continuing.
 
-2. Pull FFL and its dependencies. For simplicity, you can actually just pull [FFL-Testing (active branch)](https://github.com/ariankordi/FFL-Testing/tree/renderer-server-prototype) which has the dependencies.
+2. Clone the ffl repo.
 
 ```
-git clone -b renderer-server-prototype --recursive https://github.com/ariankordi/FFL-Testing
+git clone --recursive https://github.com/ariankordi/ffl -b no-rio
 ```
 
-3. Recurse into `ffl` within `FFL-Testing`.
-
-```
-cd FFL-Testing/ffl
-```
-
-4. Build using CMake with Emscripten.
+3. Build using CMake with Emscripten.
 
 Note that the argument to `-DCMAKE_TOOLCHAIN_FILE=` has to be within your emsdk directory, so **please change that in the command below:**
 
 ```
-cmake -S . -B build-em -DCMAKE_TOOLCHAIN_FILE=/path/to/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake -DFFL_WITH_RIO=../rio/ -DCMAKE_BUILD_TYPE=Release -DFFL_BUILD_EMSCRIPTEN_MODULE=ON
+cmake -S . -B build-em -DCMAKE_TOOLCHAIN_FILE=/path/to/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake -DCMAKE_BUILD_TYPE=Release -DFFL_BUILD_EMSCRIPTEN_MODULE=ON
  # Remember to find and fill in emsdk path:   ^^^^^^^^^
 cmake --build build
 ```
 
 * Notable build options:
-  - Use `-DFFL_NO_NINTEXUTILS=ON` for a smaller build if you will not be using resource (.dat) files for Wii U.
   - To build JS only you can use `-DFFL_BUILD_WASM=OFF`, which may be more convenient/compatible at 2x the size of the wasm binary.
   - If you want to pass other options to emcc, use `-DCMAKE_EXE_LINKER_FLAGS="-s SINGLE_FILE=1"`, for example.
 

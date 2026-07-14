@@ -50,6 +50,7 @@ import * as THREE from 'three';
  * @property {function(number, number): *} _FFLInitRes
  * @property {function(): *} _FFLInitResGPUStep
  * @property {function(): *} _FFLExit
+ * @property {function(number): number} _FFLGetExpression
  * @property {function(number, number): *} _FFLGetFavoriteColor
  * @property {function(number, number): *} _FFLGetFacelineColor
  * @property {function(boolean): *} _FFLSetTextureFlipY
@@ -1406,7 +1407,7 @@ class CharModel {
 		 * @readonly
 		 * @public
 		 */
-		this.facelineColor = /* @__PURE__ */ new THREE.Color();
+		this.facelineColor = new THREE.Color();
 		/**
 		 * Contains the CharInfo of the model.
 		 * Changes to this will not be reflected whatsoever.
@@ -1438,14 +1439,7 @@ class CharModel {
 		this._addCharModelMeshes(this._module);
 
 		// Populate facelineColor from FFLAdditionalInfo.
-		const infoPtr = this._module._malloc(FFLAdditionalInfo_size);
-		// this._module._FFLGetFacelineColor(colorPtr, this._model.getCharInfo().faceColor);
-		if (this._module._FFLGetAdditionalInfo(infoPtr,
-			/* dataSource = DIRECT_POINTER */ 6, this._ptr, 0, false) === FFLResult.OK) {
-			this.facelineColor.fromArray(this._module.HEAPF32,
-				(infoPtr + 0x38) / 4 /* = offsetof(FFLAdditionalInfo.skinColor) */);
-		}
-		this._module._free(infoPtr);
+		this._model.setFacelineColor(this.facelineColor);
 
 		/**
 		 * Favorite color, also used for hats and body.
@@ -1694,13 +1688,8 @@ class CharModel {
 	 * in which case CharModel.facelineColor should be used. Access .texture on this object to
 	 * get a {@link THREE.Texture} from it. It becomes invalid if the CharModel is disposed.
 	 */
-	getFaceline() { // getFaceTexture / "FFLiGetFaceTextureFromCharModel"
-		// Return the render target if it exists.
-		if (this._facelineTarget) {
-			return this._facelineTarget;
-		}
-		return null;
-	}
+	getFaceline = () => this._facelineTarget ?? null;
+	// identical to "FFLiGetFaceTextureFromCharModel"
 
 	/**
 	 * Gets the mask texture, or the texture containing facial
@@ -1713,13 +1702,8 @@ class CharModel {
 	 * Access .texture on this object to get a {@link THREE.Texture} from it.
 	 * It becomes invalid if the CharModel is disposed.
 	 */
-	getMask(expression = this.expression) { // getMaskTexture
-		// Return the render target if it exists.
-		if (this._maskTargets && this._maskTargets[expression]) {
-			return this._maskTargets[expression];
-		}
-		return null;
-	}
+	getMask = (expression = this.expression) =>
+		(this._maskTargets && this._maskTargets[expression]) ? this._maskTargets[expression] : null;
 
 	/**
 	 * Gets a vector in which to scale the body model for this CharModel.
@@ -1745,8 +1729,8 @@ class CharModel {
 	 * The colorInfo object needed by SampleShaderMaterial.
 	 * @public
 	 */
-	getColorInfo(isSpecial = false) {
-		return {
+	getColorInfo = (isSpecial = false) =>
+		({
 			facelineColor: this.charInfo.faceColor,
 			favoriteColor: this.charInfo.favoriteColor,
 			hairColor: this.charInfo.hairColor,
@@ -1754,8 +1738,7 @@ class CharModel {
 			pantsColor: isSpecial
 				? PantsColor.GoldSpecial
 				: PantsColor.GrayNormal
-		};
-	}
+		});
 
 	/**
 	 * Serializes the CharModel data to FFLStoreData.
@@ -1815,7 +1798,7 @@ class CharModel {
 	// Struct related properties/methods:
 
 	/** @private */
-	static FFLiCharModel_size = 2156;
+	static FFLiCharModel_size = 0x0968;
 
 	/**
 	 * Used to index DrawParam array in FFLiCharModel.
@@ -2060,7 +2043,7 @@ const pantsColors = {
 // TODO PATH: src/CharModelAccessor.js
 
 /** @package */
-const FFLDrawParam_size = 104;
+const FFLDrawParam_size = 0x80;
 
 /** @package */
 class CharModelAccessor {
@@ -2082,9 +2065,8 @@ class CharModelAccessor {
 
 	// charInfo
 
-	getCharInfo() {
-		return _unpackFFLiCharInfo(this._module.HEAPU8, this.ptr/* charInfo = offset 0 */);
-	}
+	getCharInfo = () => _unpackFFLiCharInfo(
+		this._module.HEAPU8, this.ptr/* charInfo = offset 0 */);
 
 	// charModelDesc (resolution, expression, modelFlag), expression
 
@@ -2093,38 +2075,35 @@ class CharModelAccessor {
 	 * @returns {number} The texture resolution.
 	 * @package
 	 */
-	getResolution() {
-		return this.modelDesc.resolution & 0x3fffffff; // FFL_RESOLUTION_MASK
-	}
+	getResolution = () =>
+		this.modelDesc.resolution & 0x3fffffff; // = FFL_RESOLUTION_MASK
 
 	/**
 	 * @returns {number} Pointer to charModelDesc.allExpressionFlag.
 	 * @public
 	 */
-	getExpressionFlagPtr() {
-		return this.ptr + 0x120 /* charModelDesc */ + 4/* allExpressionFlag */;
-	}
+	getExpressionFlagPtr = () =>
+		this.ptr + 0x120 /* charModelDesc */ + 4/* allExpressionFlag */;
 
 	/**
 	 * Returns the value for whether the CharModel was created without shapes.
 	 * @returns {boolean} Whether the CharModel was created without shapes.
 	 * @package
 	 */
-	isTexOnly() {
-		return (this.modelDesc.modelFlag & FFLModelFlag.NEW_MASK_ONLY) !== 0;
-	}
+	isTexOnly = () =>
+		(this.modelDesc.modelFlag & FFLModelFlag.NEW_MASK_ONLY) !== 0;
 
 	/**
 	 * @returns {number} The current expression for this CharModel.
 	 * @public
 	 */
-	getExpression() {
-		return this._dv.getUint32(0x138, true);
-	}
+	getExpression = () =>
+		this._module._FFLGetExpression(this.ptr);
 
 	// pTextureTempObject
 
 	getTempObjectPtr() {
+		// return this._module._FFLiGetTextureTempObject(this._ptr);
 		return this._dv.getUint32(0x013c, true); // pTextureTempObject
 	}
 
@@ -2132,17 +2111,14 @@ class CharModelAccessor {
 	 * @returns {number} Pointer to pTextureTempObject->facelineTexture.
 	 * @public
 	 */
-	getFacelineTempObjectPtr() {
-		return this.getTempObjectPtr() + 0x388/* facelineTexture */;
-	}
+	getFacelineTempObjectPtr = () =>
+		this.getTempObjectPtr() + 0x0388/* facelineTexture */;
 
 	/**
 	 * @returns {number} Pointer to pTextureTempObject->maskTextures.
 	 * @public
 	 */
-	getMaskTempObjectPtr() {
-		return this.getTempObjectPtr(); // offset of maskTextures is 0
-	}
+	getMaskTempObjectPtr = () => this.getTempObjectPtr();
 
 	/**
 	 * @returns {Uint32Array} Array of pointers to DrawParams for each expression's mask.
@@ -2161,9 +2137,8 @@ class CharModelAccessor {
 	 * @param {number} shapeType - FFLiShapeType
 	 * @returns {number} Pointer to the FFLDrawParam.
 	 */
-	getDrawParamPtr(shapeType) {
-		return this.ptr + 0x0140 /* drawParam */ + (FFLDrawParam_size * shapeType);
-	}
+	getDrawParamPtr = shapeType =>
+		this.ptr + 0x0140 /* drawParam */ + (FFLDrawParam_size * shapeType);
 
 	// maskTextures
 
@@ -2174,7 +2149,7 @@ class CharModelAccessor {
 	getMaskRenderTextures() {
 		const pRenderTextures = new Uint32Array(FFLExpression.MAX);
 		for (let i = 0; i < FFLExpression.MAX; i++) {
-			pRenderTextures[i] = this._dv.getUint32(0x66c + // maskTextures->pRenderTextures
+			pRenderTextures[i] = this._dv.getUint32(0x078c + // maskTextures->pRenderTextures
 				(4 * i), true);
 		}
 		return pRenderTextures;
@@ -2201,18 +2176,28 @@ class CharModelAccessor {
 	 * @public
 	 */
 	getPartsTransform() {
-		const array = new Float32Array(this._module.HEAPU8.buffer, this.ptr + 0x7a8);
-		const getVec3 = (/** @type {number} */ offset) =>
-			new THREE.Vector3().fromArray(array, offset);
+		const a = new Float32Array(this._module.HEAPU8.buffer, this.ptr + 0x08c8);
+		const v = Array.from({ length: 7 }, () => new THREE.Vector3());
 		return {
-			hatTranslate: getVec3(0),
-			headFrontRotate: getVec3(3),
-			headFrontTranslate: getVec3(6),
-			headSideRotate: getVec3(9),
-			headSideTranslate: getVec3(12),
-			headTopRotate: getVec3(15),
-			headTopTranslate: getVec3(18)
+			hatTranslate: v[0].fromArray(a, 0),
+			headFrontRotate: v[1].fromArray(a, 3),
+			headFrontTranslate: v[2].fromArray(a, 6),
+			headSideRotate: v[3].fromArray(a, 9),
+			headSideTranslate: v[4].fromArray(a, 12),
+			headTopRotate: v[5].fromArray(a, 15),
+			headTopTranslate: v[6].fromArray(a, 18)
 		};
+	}
+
+	setFacelineColor(/** @type {THREE.Color} */ outColor) {
+		const infoPtr = this._module._malloc(FFLAdditionalInfo_size);
+		// this._module._FFLGetFacelineColor(colorPtr, this._model.getCharInfo().faceColor);
+		if (this._module._FFLGetAdditionalInfo(infoPtr,
+			/* dataSource = DIRECT_POINTER */ 6, this.ptr, 0, false) === FFLResult.OK) {
+			outColor.fromArray(this._module.HEAPF32,
+				(infoPtr + 0x38) / 4 /* = offsetof(FFLAdditionalInfo.skinColor) */);
+		}
+		this._module._free(infoPtr);
 	}
 }
 
@@ -2494,6 +2479,7 @@ class DrawParam {
 			pIndexBuffer: view.getUint32(88 + 12, true)
 		};
 		this.cullMode = view.getUint32(84, true);
+		this.xform = new Float32Array(u8.buffer, (u8.byteOffset + ptr + 104), 6);
 	}
 
 	/**
@@ -2561,11 +2547,9 @@ class DrawParam {
 		// Create mesh and set userData.modulateType.
 		const mesh = new THREE.Mesh(geometry, material);
 
-		// Apply pAdjustMatrix transformations if it is not null.
-		const pMtx = this.primitiveParam.pAdjustMatrix;
-		if (pMtx !== 0) {
-			DrawParam._applyAdjustMatrixToMesh(pMtx, mesh, module.HEAPF32);
-		}
+		// Apply transformations.
+		mesh.scale.fromArray(this.xform, 0);
+		mesh.position.fromArray(this.xform, 3);
 
 		// Set properties that can be used to reconstruct the material in userData.
 		// NOTE: These are only in geometry (primitive) because FFL-Testing does the same, see:
@@ -2819,23 +2803,6 @@ class DrawParam {
 		modulateParam.pColorB && (param.colorB = _getFFLColor(f32, modulateParam.pColorB));
 
 		return param;
-	}
-
-	/**
-	 * Applies transformations in pAdjustMatrix within a FFLDrawParam to a mesh.
-	 * @param {number} pMtx - Pointer to rio::Matrix34f.
-	 * @param {THREE.Object3D} mesh - The mesh to apply transformations to.
-	 * @param {Float32Array} heapF32 - HEAPF32 buffer view within {@link Module}.
-	 * @private
-	 */
-	static _applyAdjustMatrixToMesh(pMtx, mesh, heapF32) {
-		// console.debug('DrawParam.toMesh: shape has pAdjustMatrix: ', m);
-		// rio::Matrix34f = 12 floats
-		const m = new Float32Array(heapF32.buffer, pMtx, 12);
-		// Set position and scale from matrix. (FFLiAdjustShape does no rotation)
-		// Effectively decomposes the 3x4 column-major elements.
-		mesh.scale.set(m[0], m[5], m[10]);
-		mesh.position.set(m[3], m[7], m[11]);
 	}
 }
 
@@ -3656,13 +3623,10 @@ const ModelIcon = {
 	 * @private
 	 */
 	_saveRendererState(renderer) {
-		const size = /* @__PURE__ */ new THREE.Vector2();
-		renderer.getSize(size);
-
 		return {
 			target: renderer.getRenderTarget(),
 			colorSpace: /** @type {THREE.ColorSpace} */ (renderer.outputColorSpace),
-			size
+			size: renderer.getSize(/* @__PURE__ */ new THREE.Vector2())
 		};
 	},
 
