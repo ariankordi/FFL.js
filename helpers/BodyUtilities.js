@@ -99,8 +99,8 @@ function applyModulateToBody(model) {
 
 		mesh.geometry.userData.modulateMode = 0; // Constant color/opaque.
 		mesh.geometry.userData.modulateType = isPants
-			? 10 // Pants
-			: 9; // Body
+			? 10 // Pants (FFLModulateType.CUSTOM_PANTS)
+			: 9; // Body (FFLModulateType.CUSTOM_BODY)
 
 		meshIndex++;
 	});
@@ -204,9 +204,9 @@ function applyMaterialClassToMesh(mesh, newMatClass, colorInfo) {
 	/** Do not include the parameters if forFFLMaterial is false. */
 	const modulateModeType = forFFLMaterial
 		? { // modulateMode/Type will be used from the userData or old material.
-			modulateMode: 'modulateMode' in oldMat ? oldMat.modulateMode : userData.modulateMode ?? 0,
+			modulateMode: 'modulateMode' in oldMat ? oldMat.modulateMode : userData['modulateMode'] ?? 0,
 			// This setter will set side too:
-			modulateType: 'modulateType' in oldMat ? oldMat.modulateType : userData.modulateType ?? 0
+			modulateType: 'modulateType' in oldMat ? oldMat.modulateType : userData['modulateType'] ?? 0
 		}
 		: {};
 
@@ -228,8 +228,8 @@ function applyMaterialClassToMesh(mesh, newMatClass, colorInfo) {
 	}
 
 	if ('modulateType' in userData) {
-		params.modulateMode = userData.modulateMode ?? 0;
-		params.modulateType = userData.modulateType;
+		params.modulateMode = userData['modulateMode'] ?? 0;
+		params.modulateType = userData['modulateType'];
 	}
 	if (colorInfo && 'colorInfo' in newMatClass.prototype) {
 		// console.debug('got colorinfo on', mesh)

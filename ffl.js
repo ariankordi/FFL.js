@@ -750,8 +750,8 @@ class TextureManager {
 		const texture = this._textures.get(id);
 		if (texture) {
 			// This is assuming the texture has already been disposed.
-			/** @type {Object<string, *>} */ (texture).source = null;
-			/** @type {Object<string, *>} */ (texture).mipmaps = null;
+			/** @type {Object<string, *>} */ (texture)['source'] = null;
+			/** @type {Object<string, *>} */ (texture)['mipmaps'] = null;
 			this._textures.delete(id);
 		}
 	}
@@ -1894,7 +1894,7 @@ class CharModel {
 
 		for (const child of /** @type {Array<THREE.Mesh>} */ (this.meshes.children)) {
 			// Exclude meshes whose modulateType are in excludeFromBox.
-			if (excludeFromBox.has(child.geometry.userData.modulateType)) {
+			if (excludeFromBox.has(child.geometry.userData['modulateType'])) {
 				continue;
 			}
 			// Expand the box.
@@ -2472,7 +2472,7 @@ class DrawParam {
 		};
 
 		// Special case for if tangent (NEEDED for anisotropic) is missing, and...
-		if (geometry.attributes.tangent === undefined && // "_color" can be tested too.
+		if (geometry.attributes['tangent'] === undefined && // "_color" can be tested too.
 			// ... material is FFLShaderMaterial. Which is the only one using that attribute.
 			'useSpecularModeBlinn' in materialClass.prototype) {
 			/** @type {import('./materials/FFLShaderMaterial.js').FFLShaderMaterialParameters} */
@@ -2493,13 +2493,13 @@ class DrawParam {
 		// https://github.com/ariankordi/FFL-Testing/blob/2219f64473ac8312bab539cd05c00f88c14d2ffd/src/GLTFExportCallback.cpp#L828
 		if (mesh.geometry.userData) {
 			// Set modulateMode/modulateType (not modulateColor or cullMode).
-			mesh.geometry.userData.modulateMode = this.modulateParam.mode;
-			mesh.geometry.userData.modulateType = this.modulateParam.type;
+			mesh.geometry.userData['modulateMode'] = this.modulateParam.mode;
+			mesh.geometry.userData['modulateType'] = this.modulateParam.type;
 			// Note that color is a part of THREE.Material and will most always be there
-			mesh.geometry.userData.modulateColor = params.color instanceof THREE.Color
+			mesh.geometry.userData['modulateColor'] = params.color instanceof THREE.Color
 				? [params.color.r, params.color.g, params.color.b, 1]
 				: [1, 1, 1, 1];
-			mesh.geometry.userData.cullMode = this.cullMode;
+			mesh.geometry.userData['cullMode'] = this.cullMode;
 		}
 		return mesh;
 	}
@@ -3034,9 +3034,9 @@ const ModelTexturesConverter = {
 			FFLModulateType.XLU_NOSELINE, FFLModulateType.XLU_GLASS]);
 
 		for (const mesh of /** @type {Array<MeshWithTexture>} */ (charModel.meshes.children)) {
-			if (mesh.geometry.userData.modulateType !== undefined &&
+			if (mesh.geometry.userData['modulateType'] !== undefined &&
 				mesh.material.map &&
-				convertTextureForTypes.has(mesh.geometry.userData.modulateType)
+				convertTextureForTypes.has(mesh.geometry.userData['modulateType'])
 			) {
 				const target = this._texDrawRGBATarget(renderer, mesh.material,
 					mesh.geometry.userData, materialTextureClass);
@@ -3075,7 +3075,7 @@ const ModelTexturesConverter = {
 		// It actually does not need color set on it, or modulate type (blending)
 		const texMat = new materialTextureClass({
 			map: tex,
-			modulateMode: userData.modulateMode,
+			modulateMode: userData['modulateMode'],
 			color: material.color,
 			side: THREE.DoubleSide,
 			lightEnable: false
@@ -3103,7 +3103,7 @@ const ModelTexturesConverter = {
 		material.map = target.texture;
 		// Set color to default and modulateMode to TEXTURE_DIRECT.
 		material.color = /* @__PURE__ */ new THREE.Color(1, 1, 1);
-		userData.modulateMode = 1;
+		userData['modulateMode'] = 1;
 
 		return target; // Caller is responsible for disposing the RenderTarget.
 	},
@@ -3195,9 +3195,9 @@ class TextureShaderMaterial extends THREE.ShaderMaterial {
 		};
 		const blankMatrix3 = { value: /* @__PURE__ */ new THREE.Matrix3() };
 		if (Number(THREE.REVISION) < 151) {
-			uniforms.uvTransform = blankMatrix3;
+			uniforms['uvTransform'] = blankMatrix3;
 		} else {
-			uniforms.mapTransform = blankMatrix3;
+			uniforms['mapTransform'] = blankMatrix3;
 		}
 
 		// Construct the ShaderMaterial using the shader source.
@@ -3262,49 +3262,49 @@ class TextureShaderMaterial extends THREE.ShaderMaterial {
 
 	/** @returns {THREE.Color|undefined} The color. */
 	get color() {
-		return this.uniforms.diffuse ? this.uniforms.diffuse.value : undefined;
+		return this.uniforms['diffuse'] ? this.uniforms['diffuse'].value : undefined;
 	}
 
 	set color(/** @type {THREE.Color} */ value) {
-		this.uniforms.diffuse = { value: value };
+		this.uniforms['diffuse'] = { value: value };
 	}
 
 	/** @returns {THREE.Color|undefined} colorG color if defined. */
 	get colorG() {
-		return this.uniforms.colorG ? this.uniforms.colorG.value : undefined;
+		return this.uniforms['colorG'] ? this.uniforms['colorG'].value : undefined;
 	}
 
 	set colorG(/** @type {THREE.Color} */ value) {
-		this.uniforms.colorG = { value };
+		this.uniforms['colorG'] = { value };
 	}
 
 	/** @returns {THREE.Color|undefined} colorB color if defined. */
 	get colorB() {
-		return this.uniforms.colorB ? this.uniforms.colorB.value : undefined;
+		return this.uniforms['colorB'] ? this.uniforms['colorB'].value : undefined;
 	}
 
 	set colorB(/** @type {THREE.Color} */ value) {
-		this.uniforms.colorB = { value };
+		this.uniforms['colorB'] = { value };
 	}
 
 	/** @returns {FFLModulateMode|null} The modulateMode value, or null if it is unset. */
 	get modulateMode() {
-		return this.uniforms.modulateMode ? this.uniforms.modulateMode.value : null;
+		return this.uniforms['modulateMode'] ? this.uniforms['modulateMode'].value : null;
 	}
 
 	/** @param {FFLModulateMode} value - The new modulateMode value. */
 	set modulateMode(value) {
-		this.uniforms.modulateMode = { value: value };
+		this.uniforms['modulateMode'] = { value: value };
 	}
 
 	/** @returns {THREE.Texture|null} The texture map, or null if it is unset. */
 	get map() {
-		return this.uniforms.map ? this.uniforms.map.value : null;
+		return this.uniforms['map'] ? this.uniforms['map'].value : null;
 	}
 
 	/** @param {THREE.Texture} value - The new texture map. */
 	set map(value) {
-		this.uniforms.map = { value: value };
+		this.uniforms['map'] = { value: value };
 	}
 }
 
