@@ -985,23 +985,6 @@ class FFL {
 			// Otherwise, assume it is already the module.
 			: module = moduleOrPromise;
 
-		// Wait for the Emscripten runtime to be ready if it isn't already.
-		if (!module.calledRun && !module.onRuntimeInitialized) {
-			// calledRun is not defined. Set onRuntimeInitialized and wait for it in a new promise.
-			await new Promise((resolve) => {
-				/** If onRuntimeInitialized is not defined on module, add it. */
-				module.onRuntimeInitialized = () => {
-					// console.debug('FFL.initWithResource: Emscripten runtime initialized, resolving.');
-					resolve(null);
-				};
-				// console.debug(`FFL.initWithResource: module.calledRun: ${module.calledRun}, ` +
-				// 	`module.onRuntimeInitialized:\n${module.onRuntimeInitialized}\n // ^^ assigned and waiting.`);
-				// If you are stuck here, the object passed in may not actually be an Emscripten module?
-			});
-		} else {
-			// console.debug('FFL.initWithResource: Assuming module is ready.');
-		}
-
 		// Module should be ready after this point, begin loading the resource.
 		/** @type {FFLResourceDesc|null} */
 		let desc = null;
@@ -2509,17 +2492,10 @@ class DrawParam {
 			materialClass.modifyBufferGeometry(this, geometry);
 		}
 
-		// Determine cull mode by mapping FFLCullMode to THREE.Side.
-		/** @type {Array<THREE.Side>} */
-		const cullModeToThreeSide = [
-			THREE.DoubleSide, // NONE
-			THREE.FrontSide, // BACK
-			THREE.BackSide, // FRONT
-			// Used by faceline/mask 2D planes for some reason:
-			THREE.DoubleSide // MAX
-		];
-		const side = cullModeToThreeSide[this.cullMode];
-		console.assert(side !== undefined, `DrawParam.toMesh: Unexpected value for FFLCullMode: ${this.cullMode}`);
+		// Only handles back and none, NOT max or front.
+		const side = this.cullMode === 1
+			? THREE.FrontSide // FFL_CULL_MODE_BACK
+			: THREE.DoubleSide;
 		// Get texture.
 		const texture = DrawParam._getTextureFromModulateParam(this.modulateParam, texManager);
 
