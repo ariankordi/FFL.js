@@ -34,46 +34,15 @@ export type LUTShaderMaterialParameters = {
  * @augments {THREE.ShaderMaterial}
  */
 declare class LUTShaderMaterial extends THREE.ShaderMaterial {
-    /** @enum {number} */
-    static LUTSpecularTextureType: {
-        NONE: number;
-        DEFAULT_02: number;
-        SKIN_01: number;
-        MAX: number;
-    };
-    /** @enum {number} */
-    static LUTFresnelTextureType: {
-        NONE: number;
-        DEFAULT_02: number;
-        SKIN_01: number;
-        MAX: number;
-    };
-    /**
-     * LUT definitions for materials used in the original shader.
-     * Taken from XMLs in the same folder as the original TGAs..
-     * @typedef {Object<LUTSpecularTextureType, HermitianCurve>} SpecularLUT
-     * @typedef {Object<LUTFresnelTextureType, HermitianCurve>} FresnelLUT
-     * @type {{ specular: SpecularLUT, fresnel: FresnelLUT }}
-     * @private
-     */
-    private static _lutDefinitions;
-    /** @type {Object<FFLModulateType, LUTSpecularTextureType>} */
-    static lutSpecularTypes: any;
-    /** @type {Object<FFLModulateType, LUTFresnelTextureType>} */
-    static lutFresnelTypes: any;
+    /** Table mapping modulate type to LUT type (specular and fresnel use the same mapping). */
+    static lutTypes: number[];
     /**
      * Cached LUT textures to avoid redundant generation.
      * @typedef {Object} LUTTextures
-     * @property {Object<LUTSpecularTextureType, THREE.DataTexture>} specular -
-     * Specular LUT textures indexed by LUT type.
-     * @property {Object<LUTSpecularTextureType, THREE.DataTexture>} fresnel -
-     * Fresnel LUT textures indexed by LUT type.
+     * @property {Array<THREE.DataTexture>} specular - Specular LUT textures indexed by {@link LUTTextureType}.
+     * @property {Array<THREE.DataTexture>} fresnel - Fresnel LUT textures indexed by {@link LUTTextureType}.
      */
-    /**
-     * @type {LUTTextures|null}
-     * @private
-     */
-    private static _lutTextures;
+    /** @type {LUTTextures|null} @private */ private static _lutTextures;
     /**
      * Generates and return LUT textures.
      * @param {number} [lutSize] - Width of the LUT.
@@ -82,15 +51,13 @@ declare class LUTShaderMaterial extends THREE.ShaderMaterial {
      */
     public static getLUTTextures(lutSize?: number): {
         /**
-         * -
-         * Specular LUT textures indexed by LUT type.
+         * - Specular LUT textures indexed by {@link LUTTextureType}.
          */
-        specular: any;
+        specular: Array<THREE.DataTexture>;
         /**
-         * -
-         * Fresnel LUT textures indexed by LUT type.
+         * - Fresnel LUT textures indexed by {@link LUTTextureType}.
          */
-        fresnel: any;
+        fresnel: Array<THREE.DataTexture>;
     };
     /** @type {THREE.Color} */
     static defaultHSLightGroundColor: THREE.Color;
@@ -164,10 +131,7 @@ declare class LUTShaderMaterial extends THREE.ShaderMaterial {
      * @returns {FFLModulateType|undefined} The modulateType value if it is set.
      */
     get modulateType(): FFLModulateType | undefined;
-    /**
-     * @type {THREE.Side|undefined}
-     * @package
-     */
+    /** @type {THREE.Side|undefined} @package */
     _side: THREE.Side | undefined;
     /**
      * Sets the texture map.
