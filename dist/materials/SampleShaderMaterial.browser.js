@@ -1103,7 +1103,7 @@ void main()
 		* @param {THREE.BufferGeometry} geometry - BufferGeometry to modify.
 		*/
 		static modifyBufferGeometry(drawParam, geometry) {
-			if (drawParam.modulateParam.type === 8) this.assignNormalsForGlass(geometry);
+			if (drawParam.modulateParam.type === 8) SampleShaderMaterial.assignNormalsForGlass(geometry);
 		}
 	};
 	var SampleShaderMaterial_default = SampleShaderMaterial;

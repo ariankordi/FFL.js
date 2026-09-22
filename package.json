@@ -69,6 +69,10 @@
     "globals": "^15.15.0",
     "rolldown": "^1.0.0-rc.1",
     "tsconfig-paths": "^4.2.0",
+    "typedoc": "^0.28.20",
     "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "unrs-resolver@1.11.1": true
   }
 }

@@ -1,0 +1,205 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>ffl.js</title><meta name="description" content="Documentation for ffl.js"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">ffl.js</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<h1>ffl.js</h1></div>
+<div class="tsd-panel tsd-typography"><h1 id="ffljs" class="tsd-anchor-link">FFL.js<a href="#ffljs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>JavaScript bindings to use FFL, the Wii U Mii renderer decompilation, in Three.js.</p>
+<h2 id="features" class="tsd-anchor-link">Features<a href="#features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li>Rendering
+<ul>
+<li>Full rendering of Mii head models from the <a href="https://github.com/aboood40091/ffl/tree/nsmbu-win-port">FFL decomp by aboood40091</a>.</li>
+<li>Accurate shaders to reproduce lighting from <a href="media/FFLShaderMaterial.js">Wii U</a>, <a href="media/LUTShaderMaterial.js">Miitomo</a>, <a href="media/SampleShaderMaterial.js">Switch</a>, <a href="media/CTRShaderMaterial.js">3DS</a>, <a href="media/NigaoeShaderMaterial.js">Wii</a>
+<ul>
+<li>Including a <a href="media/FFLShaderNodeMaterial.js">port of the Wii U shader</a> for THREE.WebGPURenderer.</li>
+<li>The shaders work exclusively in sRGB. If you don't know what this means and want to opt out, <a href="https://discourse.threejs.org/t/updates-to-color-management-in-three-js-r152/50791#post_1">see this post from Don McCurdy</a>.</li>
+</ul>
+</li>
+<li>Linear color support from FFL, enabled with <code>ffl.module._FFLSetLinearGammaMode(1)</code>. Useful for built-in Three.js materials.</li>
+<li>Misc: Multiple expressions, texture mipmaps, bounding box, basic icon creation, headwear coordinates/hair variants</li>
+</ul>
+</li>
+<li>Data (reading)
+<ul>
+<li>3DS/Wii U Mii Data (<code>FFLStoreData</code>)</li>
+<li>Switch CharInfo + Mii Studio data (raw &quot;codes&quot; or obfuscated URL &quot;data&quot;)</li>
+<li>Wii Mii Data (<code>RFLCharData</code>, <code>RFLStoreData</code>)</li>
+<li>Data validation done in FFL.</li>
+</ul>
+</li>
+<li>Compatibility
+<ul>
+<li>Implemented in JSDoc annotated and fully typed JavaScript calling into FFL in WASM.
+<ul>
+<li>Just ESM import <code>ffl.js</code> and materials. In dist/ there are <code>.d.ts</code> definitions and browser non-module versions.</li>
+<li>Base library is 140 KB minified.</li>
+</ul>
+<!-- 140 = ffl.browser.min.js = 38.5 + ffl-emscripten.js = 12.5 + ffl-emscripten.wasm = 86.4 -->
+<!-- (ffl-emscripten built with em_inflate without checksum) -->
+</li>
+<li>Tested from Three.js r144 up to r183 (latest as of writing), WebGL 1/2 and WebGPU.
+<ul>
+<li>For WebGPU, use <a href="media/FFLShaderNodeMaterial.js"><code>FFLShaderNodeMaterial</code></a>. For r152 and later, opt out of sRGB by following the link above.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p>There are two demos within <code>examples</code>: <code>demo-basic.html</code> and <code>demo-minimal.html</code>, both of which just show spinning Mii heads.</p>
+<p><img width="350" src="media/basic.jpg"> <img width="300" src="media/basic-shader-selection.jpg"> <img width="200" src="media/minimal.jpg"></p>
+<h2 id="usage" class="tsd-anchor-link">Usage<a href="#usage" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The main library is in <code>ffl.js</code>, and the materials are included in <code>materials/</code>, but built-in Three.js materials such as <code>THREE.MeshStandardMaterial</code> should work too.</p>
+<p>To get started, I recommend looking at the demo code in <code>examples/</code>. In order to run them, you need to download the resource file <code>AFLResHigh_2_3.dat</code> (See the <a href="https://github.com/ariankordi/FFL-Testing/blob/master/README.md">FFL-Testing README</a> (search &quot;resource file&quot;) for details), or use your own and change <code>content</code> property of <code>meta#ffl-js-resource-fetch-path</code>.</p>
+<p>For more help, you can either examine the <code>ffl.js</code> source, or, generate documentation with <a href="https://typedoc.org/#quick-start">TypeDoc, install it</a> and run: <code>typedoc ffl.js</code></p>
+<h3 id="importing-as-module" class="tsd-anchor-link">Importing as module<a href="#importing-as-module" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>This package isn't on <a href="http://npmjs.com">npmjs.com</a>, so install it from the repo instead: <code>npm install https://github.com/ariankordi/FFL.js#v2.2.2</code> (replacing v2.2.2 with whatever is latest)</p>
+<p>For the browser, you have to use <code>&lt;script type=&quot;module&quot;&gt;</code>, as well as adding import maps.</p>
+<details><summary>Include the following on your page.</summary>
+<pre><code class="html"><span class="hl-0">	</span><span class="hl-1">&lt;!-- Import maps. This correlates &quot;import&quot; statements</span><br/><span class="hl-1">			with the actual links for where to get them.</span><br/><span class="hl-1">			This example is using esm.sh, which acts most like</span><br/><span class="hl-1">			importing modules from npm.</span><br/><span class="hl-1">		--&gt;</span><br/><span class="hl-0">	</span><span class="hl-2">&lt;</span><span class="hl-3">script</span><span class="hl-4"> </span><span class="hl-5">type</span><span class="hl-4">=</span><span class="hl-6">&quot;importmap&quot;</span><span class="hl-2">&gt;</span><br/><span class="hl-4">		{</span><br/><span class="hl-4">			&quot;imports&quot;: {</span><br/><span class="hl-4">				&quot;three&quot;: &quot;https://esm.sh/three@0.177.0&quot;,</span><br/><span class="hl-4">				&quot;three/&quot;: &quot;https://esm.sh/three@0.177.0/&quot;,</span><br/><span class="hl-4">				&quot;FFL.js&quot;: &quot;https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2&quot;,</span><br/><span class="hl-4">				&quot;FFL.js/&quot;: &quot;https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2/&quot;</span><br/><span class="hl-4">			}</span><br/><span class="hl-4">		}</span><br/><span class="hl-4">	</span><span class="hl-2">&lt;/</span><span class="hl-3">script</span><span class="hl-2">&gt;</span><br/><span class="hl-0">	</span><span class="hl-1">&lt;!-- The * before gh is to make sure that the import</span><br/><span class="hl-1">			 uses our version of Three.js, and not theirs.--&gt;</span><br/><br/><span class="hl-0">	</span><span class="hl-1">&lt;!-- This is your JS code. It can be in a file too. --&gt;</span><br/><span class="hl-0">	</span><span class="hl-2">&lt;</span><span class="hl-3">script</span><span class="hl-4"> </span><span class="hl-5">type</span><span class="hl-4">=</span><span class="hl-6">&quot;module&quot;</span><span class="hl-2">&gt;</span><br/><span class="hl-4">		</span><span class="hl-7">import</span><span class="hl-4"> </span><span class="hl-8">*</span><span class="hl-4"> </span><span class="hl-7">as</span><span class="hl-4"> </span><span class="hl-9">THREE</span><span class="hl-4"> </span><span class="hl-7">from</span><span class="hl-4"> </span><span class="hl-10">&#39;three&#39;</span><span class="hl-4">; </span><span class="hl-1">// Include Three.js.</span><br/><span class="hl-4">		</span><span class="hl-1">// Imports from FFL.js. More may be added as needed.</span><br/><span class="hl-4">		</span><span class="hl-7">import</span><span class="hl-4"> { </span><span class="hl-9">FFL</span><span class="hl-4">, </span><span class="hl-9">CharModel</span><span class="hl-4">, </span><span class="hl-9">FFLCharModelDescDefault</span><span class="hl-4">, </span><span class="hl-9">ModelIcon</span><span class="hl-4"> } </span><span class="hl-7">from</span><span class="hl-4"> </span><span class="hl-10">&#39;FFL.js&#39;</span><span class="hl-4">;</span><br/><span class="hl-4">		</span><span class="hl-7">import</span><span class="hl-4"> </span><span class="hl-9">FFLShaderMaterial</span><span class="hl-4"> </span><span class="hl-7">from</span><span class="hl-4"> </span><span class="hl-10">&#39;FFL.js/materials/FFLShaderMaterial.js&#39;</span><span class="hl-4">;</span><br/><span class="hl-4">		</span><span class="hl-1">// NOTE:</span><br/><span class="hl-4">		</span><span class="hl-1">// - In the browser, when not using esm.sh, ffl-emscripten.cjs needs</span><br/><span class="hl-4">		</span><span class="hl-1">// to be included in a &lt;script&gt; tag since it&#39;s not a proper ES module.</span><br/><span class="hl-4">		</span><span class="hl-1">// - For Node.js, you need to use examples/ffl-emscripten-single-file.cjs.</span><br/><span class="hl-4">		</span><span class="hl-7">import</span><span class="hl-4"> </span><span class="hl-9">ModuleFFL</span><span class="hl-4"> </span><span class="hl-7">from</span><span class="hl-4"> </span><span class="hl-10">&#39;FFL.js/ffl-emscripten.cjs&#39;</span><span class="hl-4">;</span><br/><br/><span class="hl-4">		</span><span class="hl-1">// The example below renders a simple icon.</span><br/><span class="hl-4">		(</span><span class="hl-8">async</span><span class="hl-4"> </span><span class="hl-8">function</span><span class="hl-4"> () {</span><br/><span class="hl-4">			</span><span class="hl-8">const</span><span class="hl-4"> </span><span class="hl-11">renderer</span><span class="hl-4"> </span><span class="hl-0">=</span><span class="hl-4"> </span><span class="hl-8">new</span><span class="hl-4"> </span><span class="hl-11">THREE</span><span class="hl-4">.</span><span class="hl-12">WebGLRenderer</span><span class="hl-4">({ </span><span class="hl-9">alpha:</span><span class="hl-4"> </span><span class="hl-8">true</span><span class="hl-4"> });</span><br/><span class="hl-4">			</span><span class="hl-9">renderer</span><span class="hl-4">.</span><span class="hl-12">setSize</span><span class="hl-4">(</span><span class="hl-13">300</span><span class="hl-4">, </span><span class="hl-13">300</span><span class="hl-4">);</span><br/><span class="hl-4">			</span><span class="hl-9">document</span><span class="hl-4">.</span><span class="hl-9">body</span><span class="hl-4">.</span><span class="hl-12">append</span><span class="hl-4">(</span><span class="hl-9">renderer</span><span class="hl-4">.</span><span class="hl-9">domElement</span><span class="hl-4">);</span><br/><span class="hl-4">			</span><span class="hl-1">// NOTE: You need to get AFLResHigh_2_3.dat from somewhere.</span><br/><span class="hl-4">			</span><span class="hl-8">const</span><span class="hl-4"> </span><span class="hl-11">ffl</span><span class="hl-4"> </span><span class="hl-0">=</span><span class="hl-4"> </span><span class="hl-7">await</span><span class="hl-4"> </span><span class="hl-11">FFL</span><span class="hl-4">.</span><span class="hl-12">initWithResource</span><span class="hl-4">(</span><span class="hl-12">fetch</span><span class="hl-4">(</span><span class="hl-10">&#39;../AFLResHigh_2_3.dat&#39;</span><span class="hl-4">),</span><br/><span class="hl-4">				</span><span class="hl-1">// If not using a CDN like esm.sh, then pass just &quot;ModuleFFL&quot; to CharModel directly.</span><br/><span class="hl-4">				</span><span class="hl-12">ModuleFFL</span><span class="hl-4">({</span><span class="hl-12">locateFile</span><span class="hl-9">:</span><span class="hl-4"> () </span><span class="hl-8">=&gt;</span><span class="hl-4"> </span><span class="hl-10">&#39;https://esm.sh/gh/ariankordi/FFL.js@v2.2.2/ffl-emscripten.wasm&#39;</span><span class="hl-4">}));</span><br/><span class="hl-4">			</span><span class="hl-1">/** Mii data from NNID: JasmineChlora */</span><br/><span class="hl-4">			</span><span class="hl-8">const</span><span class="hl-4"> </span><span class="hl-11">data</span><span class="hl-4"> </span><span class="hl-0">=</span><span class="hl-4"> </span><span class="hl-9">Uint8Array</span><span class="hl-4">.</span><span class="hl-12">fromHex</span><span class="hl-4">(</span><span class="hl-10">&#39;000d142a303f434b717a7b84939ba6b2bbbec5cbc9d0e2ea010d15252b3250535960736f726870757f8289a0a7aeb1&#39;</span><span class="hl-4">);</span><br/><span class="hl-4">			</span><span class="hl-8">const</span><span class="hl-4"> </span><span class="hl-11">model</span><span class="hl-4"> </span><span class="hl-0">=</span><span class="hl-4"> </span><span class="hl-8">new</span><span class="hl-4"> </span><span class="hl-12">CharModel</span><span class="hl-4">(</span><span class="hl-9">ffl</span><span class="hl-4">, </span><span class="hl-9">data</span><span class="hl-4">, </span><span class="hl-9">FFLCharModelDescDefault</span><span class="hl-4">,</span><br/><span class="hl-4">				</span><span class="hl-9">FFLShaderMaterial</span><span class="hl-4">, </span><span class="hl-9">renderer</span><span class="hl-4">);</span><br/><span class="hl-4">			</span><span class="hl-8">const</span><span class="hl-4"> </span><span class="hl-11">scene</span><span class="hl-4"> </span><span class="hl-0">=</span><span class="hl-4"> </span><span class="hl-8">new</span><span class="hl-4"> </span><span class="hl-11">THREE</span><span class="hl-4">.</span><span class="hl-12">Scene</span><span class="hl-4">();</span><br/><span class="hl-4">			</span><span class="hl-9">scene</span><span class="hl-4">.</span><span class="hl-12">add</span><span class="hl-4">(</span><span class="hl-9">model</span><span class="hl-4">.</span><span class="hl-9">meshes</span><span class="hl-4">);</span><br/><span class="hl-4">			</span><span class="hl-9">renderer</span><span class="hl-4">.</span><span class="hl-12">render</span><span class="hl-4">(</span><span class="hl-9">scene</span><span class="hl-4">, </span><span class="hl-1">/* camera */</span><span class="hl-4"> </span><span class="hl-9">ModelIcon</span><span class="hl-4">.</span><span class="hl-12">getCamera</span><span class="hl-4">());</span><br/><span class="hl-4">		})();</span><br/><span class="hl-4">	</span><span class="hl-2">&lt;/</span><span class="hl-3">script</span><span class="hl-2">&gt;</span>
+</code><button type="button">Copy</button></pre>
+
+</details>
+<h3 id="importing-in-the-browser-without-modules" class="tsd-anchor-link">Importing in the browser without modules<a href="#importing-in-the-browser-without-modules" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>There are builds that don't need ES modules/&quot;import&quot; available in <code>dist/</code>, for example: <code>dist/ffl.browser.js</code>.</p>
+<p>Shaders are available in global namespace (<code>window.FFLShaderMaterial</code>), but FFL.js itself is dropped in the <code>FFLjs</code> namespace. Example: <code>await FFLjs.FFL.initWithResource(fetch('../AFLResHigh_2_3.dat'), ModuleFFL)</code></p>
+<p>To actually use this, you'll need to use a UMD build of Three.js. They stopped supporting UMD, so the last one is r160: <code>https://unpkg.com/three@0.160.0/build/three.min.js</code></p>
+<p>You can adapt the previous example to fit all of these, but this is left as an exercise to the reader :)</p>
+<h3 id="building-" class="tsd-anchor-link">Building <code>ffl-emscripten.js</code>/<code>.wasm</code><a href="#building-" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>This library depends on FFL built for Emscripten (in WASM). <strong>NOTE</strong> that this is already included in the repository as of writing, but you may either need to rebuild it, or I may remove it at some point.</p>
+<details>
+	<summary>Click to reveal build instructions.</summary>
+<ol>
+<li>
+<p>You will need to make sure <a href="https://emscripten.org/docs/tools_reference/emsdk.html">emsdk</a> is installed and you can build binaries with Emscripten. This is mostly left as an exercise to the reader, but don't forget to activate your emsdk environment before continuing.</p>
+</li>
+<li>
+<p>Pull FFL and its dependencies. For simplicity, you can actually just pull <a href="https://github.com/ariankordi/FFL-Testing/tree/renderer-server-prototype">FFL-Testing (active branch)</a> which has the dependencies.</p>
+</li>
+</ol>
+<pre><code><span class="hl-9">git</span><span class="hl-0"> </span><span class="hl-9">clone</span><span class="hl-0"> -</span><span class="hl-9">b</span><span class="hl-0"> </span><span class="hl-9">renderer</span><span class="hl-0">-</span><span class="hl-9">server</span><span class="hl-0">-</span><span class="hl-9">prototype</span><span class="hl-0"> --</span><span class="hl-9">recursive</span><span class="hl-0"> </span><span class="hl-14">https</span><span class="hl-0">:</span><span class="hl-1">//github.com/ariankordi/FFL-Testing</span>
+</code><button>Copy</button></pre>
+
+<ol start="3">
+<li>Recurse into <code>ffl</code> within <code>FFL-Testing</code>.</li>
+</ol>
+<pre><code><span class="hl-9">cd</span><span class="hl-0"> </span><span class="hl-11">FFL</span><span class="hl-0">-</span><span class="hl-9">Testing</span><span class="hl-0">/</span><span class="hl-9">ffl</span>
+</code><button>Copy</button></pre>
+
+<ol start="4">
+<li>Build using CMake with Emscripten.</li>
+</ol>
+<p>Note that the argument to <code>-DCMAKE_TOOLCHAIN_FILE=</code> has to be within your emsdk directory, so <strong>please change that in the command below:</strong></p>
+<pre><code><span class="hl-9">cmake</span><span class="hl-0"> -</span><span class="hl-11">S</span><span class="hl-0"> . -</span><span class="hl-11">B</span><span class="hl-0"> </span><span class="hl-9">build</span><span class="hl-0">-</span><span class="hl-9">em</span><span class="hl-0"> -</span><span class="hl-11">DCMAKE_TOOLCHAIN_FILE</span><span class="hl-0">=/</span><span class="hl-9">path</span><span class="hl-0">/</span><span class="hl-9">to</span><span class="hl-0">/</span><span class="hl-9">emsdk</span><span class="hl-0">/</span><span class="hl-9">upstream</span><span class="hl-0">/</span><span class="hl-9">emscripten</span><span class="hl-0">/</span><span class="hl-9">cmake</span><span class="hl-0">/</span><span class="hl-9">Modules</span><span class="hl-0">/</span><span class="hl-9">Platform</span><span class="hl-0">/</span><span class="hl-9">Emscripten</span><span class="hl-0">.</span><span class="hl-9">cmake</span><span class="hl-0"> -</span><span class="hl-11">DFFL_WITH_RIO</span><span class="hl-0">=..</span><span class="hl-15">/rio/</span><span class="hl-0"> -</span><span class="hl-11">DCMAKE_BUILD_TYPE</span><span class="hl-0">=</span><span class="hl-9">Release</span><span class="hl-0"> -</span><span class="hl-11">DFFL_BUILD_EMSCRIPTEN_MODULE</span><span class="hl-0">=</span><span class="hl-11">ON</span><br/><span class="hl-0"> # </span><span class="hl-9">Remember</span><span class="hl-0"> </span><span class="hl-9">to</span><span class="hl-0"> </span><span class="hl-9">find</span><span class="hl-0"> </span><span class="hl-9">and</span><span class="hl-0"> </span><span class="hl-9">fill</span><span class="hl-0"> </span><span class="hl-8">in</span><span class="hl-0"> </span><span class="hl-9">emsdk</span><span class="hl-0"> </span><span class="hl-14">path</span><span class="hl-0">:   ^^^^^^^^^</span><br/><span class="hl-9">cmake</span><span class="hl-0"> --</span><span class="hl-9">build</span><span class="hl-0"> </span><span class="hl-9">build</span>
+</code><button>Copy</button></pre>
+
+<ul>
+<li>Notable build options:
+<ul>
+<li>Use <code>-DFFL_NO_NINTEXUTILS=ON</code> for a smaller build if you will not be using resource (.dat) files for Wii U.</li>
+<li>To build JS only you can use <code>-DFFL_BUILD_WASM=OFF</code>, which may be more convenient/compatible at 2x the size of the wasm binary.</li>
+<li>If you want to pass other options to emcc, use <code>-DCMAKE_EXE_LINKER_FLAGS=&quot;-s SINGLE_FILE=1&quot;</code>, for example.</li>
+</ul>
+</li>
+</ul>
+<ol start="5">
+<li>If that worked, find and copy the library.</li>
+</ol>
+<ul>
+<li>It should be sitting in <code>build-em</code> (or whatever folder you chose) as:
+<ul>
+<li><code>ffl-emscripten.js</code>, <code>ffl-emscripten.wasm</code></li>
+</ul>
+</li>
+</ul>
+<ol start="6">
+<li>Finally, in order to use the library, you'll need an FFL resource such as <code>FFLResHigh.dat</code>, <code>AFLResHigh_2_3.dat</code>, etc.</li>
+</ol>
+<ul>
+<li>See the <a href="https://github.com/ariankordi/FFL-Testing/blob/master/README.md">FFL-Testing README</a> (search &quot;resource file&quot;) to know how to acquire this.</li>
+</ul>
+<p>If you run into issues with dependencies here, see the FFL-Testing repo.</p>
+</details>
+<h2 id="contributing" class="tsd-anchor-link">Contributing<a href="#contributing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The library is using eslint, so I recommend linting if you ever want to contribute back. Install dev dependencies with <code>npm install -D</code> then use <code>npm run-script lint</code>.</p>
+<p>Additionally use <code>npm run-script check-types</code> to validate types, and <code>npm run-script prepare</code> to make <code>.d.ts</code> definitions and <code>.browser.js</code> builds.</p>
+<h3 id="wishlist" class="tsd-anchor-link">Wishlist<a href="#wishlist" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul>
+<li>
+<p><strong>I would love to have more demos/examples.</strong></p>
+<ul>
+<li>Body model rendering and accurate scaling</li>
+<li>Editing Mii data (CharInfo)</li>
+<li>Export models using Three.js GLTFExporter</li>
+<li>Render a ton of icons + make random Mii data</li>
+<li>TBD: Headwear, linear gamma</li>
+</ul>
+</li>
+<li>
+<p>Add an option to switch color space (<code>FFLSetLinearGammaMode</code>), needs to be kept track of per-CharModel.</p>
+</li>
+<li>
+<p>Create unit tests with good coverage.</p>
+<ul>
+<li>Can be split into non-rendering, WebGL 1.0, and WebGPU.</li>
+<li>There can be tests for each branch/expected feature, and material class.</li>
+<li>Tests for matching renders - icon images or model exports would be fantastic.</li>
+</ul>
+</li>
+</ul>
+<!--
+* Consider a "minimal" WASM binary (<70K?) w/o ninTexUtils, FFLiDatabaseRandom, maybe using DecompressionStream from JS
+* Potentially split code into files. This has already been planned, search: `// TODO PATH:`
+  - But since the library is just 4000 lines and relatively thin (40 KB as of writing), there's a risk of overcomplication.
+* Make this easier to use as time goes on. This includes: solving ambiguities, maybe adding JSDoc @example tags... (Like all projects.)
+-->
+<h2 id="future" class="tsd-anchor-link">Future<a href="#future" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>This project was only meant to be a simple port to use FFL in Three.js, like an &quot;adapter&quot;. The goals were to be light and reuse as much code from FFL as possible. This would avoid a tedious rewrite and keep to one C++ codebase.</p>
+<p>Since then I've realized that this approach has flaws, including how obtuse it can be to deal with a native library and structs, with WASM and its heap, not being able to extend its internals as easily, etc.</p>
+<p>My focus has instead been on making a successor that handles Mii data thoroughly as well as being better for rendering and even more flexible. I've written about some of my plans in <a href="https://ariankordi.net/posts/2026-mii-fusion">a post on my blog</a>.</p>
+<h1 id="acknowledgements" class="tsd-anchor-link">Acknowledgements<a href="#acknowledgements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<ul>
+<li><a href="https://github.com/aboood40091">aboood40091/AboodXD</a> for the <a href="https://github.com/aboood40091/ffl/tree/nsmbu-win-port">FFL decompilation and port to RIO</a>.</li>
+<li><a href="https://github.com/mrdoob">mrdoob</a> for <a href="https://github.com/mrdoob/three.js">Three.js</a>.</li>
+<li>Nintendo for making FFL.</li>
+</ul>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#ffljs"><span>FFL.js</span></a>
+<ul>
+<li><a href="#features"><span>Features</span></a></li>
+<li><a href="#usage"><span>Usage</span></a></li>
+<li>
+<ul>
+<li><a href="#importing-as-module"><span>Importing as module</span></a></li>
+<li><a href="#importing-in-the-browser-without-modules"><span>Importing in the browser without modules</span></a></li>
+<li><a href="#building-"><span>Building /</span></a></li></ul></li>
+<li><a href="#contributing"><span>Contributing</span></a></li>
+<li>
+<ul>
+<li><a href="#wishlist"><span>Wishlist</span></a></li></ul></li>
+<li><a href="#future"><span>Future</span></a></li></ul><a href="#acknowledgements"><span>Acknowledgements</span></a></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="modules.html">ffl.js</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

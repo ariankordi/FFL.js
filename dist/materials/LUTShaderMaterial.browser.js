@@ -727,18 +727,16 @@ else
     //#include <colorspace_fragment>
 }
 `;
+	const DEFAULT_LUT_SIZE = 512;
 	/**
-	* Represents a Hermitian curve interpolation for LUT generation.
-	* @private
+	* Generates a Lookup Table (LUT) based on the Hermitian curve.
+	* Keys must be pre-sorted in ascending x order.
+	* Each key is [x, y, tangent] — dx and dy are always equal in practice so one value suffices.
+	* @param {Array<[number, number, number]>} keys - Control points as [x, y, tangent].
+	* @param {number} [lutSize] - Size of the LUT.
+	* @returns {Uint8Array} The generated LUT.
 	*/
-	var HermitianCurve = class HermitianCurve {
-		/**
-		* Constructs a HermitianCurve with given control points (keys).
-		* @param {Array<{x: number, y: number, dx: number, dy: number}>} keys - Control points defining the curve.
-		*/
-		constructor(keys) {
-			this.keys = keys.sort((a, b) => a.x - b.x);
-		}
+	function generateLUT(keys, lutSize = DEFAULT_LUT_SIZE) {
 		/**
 		* Performs Hermite interpolation between two points.
 		* @param {number} t - Interpolation factor (0 to 1).
@@ -748,261 +746,187 @@ else
 		* @param {number} m1 - Tangent at end point.
 		* @returns {number} Interpolated value.
 		*/
-		static interpolate(t, p0, p1, m0, m1) {
-			const h00 = 2 * t * t * t - 3 * t * t + 1;
-			const h10 = t * t * t - 2 * t * t + t;
-			const h01 = -2 * t * t * t + 3 * t * t;
-			const h11 = t * t * t - t * t;
-			return h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1;
+		const interpolate = (t, p0, p1, m0, m1) => (2 * t * t * t - 3 * t * t + 1) * p0 + (t * t * t - 2 * t * t + t) * m0 + (-2 * t * t * t + 3 * t * t) * p1 + (t * t * t - t * t) * m1;
+		const lut = new Uint8Array(lutSize);
+		let keyIdx = 0;
+		for (let i = 0; i < lutSize; i++) {
+			const pos = i / (lutSize - 1);
+			while (keyIdx < keys.length - 2 && pos > keys[keyIdx + 1][0]) keyIdx++;
+			const p0 = keys[keyIdx];
+			const p1 = keys[keyIdx + 1];
+			let t = (pos - p0[0]) / (p1[0] - p0[0]);
+			t = Number.isNaN(t) ? 0 : t;
+			const y = interpolate(t, p0[1], p1[1], p0[2] * (p1[0] - p0[0]), p1[2] * (p1[0] - p0[0]));
+			const clamped = Math.min(Math.max(y, 0), 1);
+			lut[i] = Math.round(clamped * 255);
 		}
-		/**
-		* Clamps a value between a minimum and maximum.
-		* @param {number} value - Value to clamp.
-		* @param {number} min - Minimum allowed value.
-		* @param {number} max - Maximum allowed value.
-		* @returns {number} Clamped value.
-		*/
-		static clamp(value, min, max) {
-			return Math.min(Math.max(value, min), max);
-		}
-		/**
-		* Generates a Lookup Table (LUT) based on the Hermitian curve.
-		* @param {number} [lutSize] - Size of the LUT.
-		* @returns {Uint8Array} The generated LUT.
-		*/
-		generateLUT(lutSize = 512) {
-			const lut = new Uint8Array(lutSize);
-			let keyIdx = 0;
-			for (let i = 0; i < lutSize; i++) {
-				const pos = i / (lutSize - 1);
-				while (keyIdx < this.keys.length - 2 && pos > this.keys[keyIdx + 1].x) keyIdx++;
-				const p0 = this.keys[keyIdx];
-				const p1 = this.keys[keyIdx + 1];
-				let t = (pos - p0.x) / (p1.x - p0.x);
-				t = Number.isNaN(t) ? 0 : t;
-				const y = HermitianCurve.interpolate(t, p0.y, p1.y, p0.dx * (p1.x - p0.x), p1.dx * (p1.x - p0.x));
-				lut[i] = Math.round(HermitianCurve.clamp(y, 0, 1) * 255);
-			}
-			return lut;
-		}
+		return lut;
+	}
+	/**
+	* Enumeration for specular and fresnel LUT types.
+	* @enum {number}
+	*/
+	const LUTTextureType = {
+		NONE: 0,
+		DEFAULT_02: 1,
+		SKIN_01: 2,
+		COUNT: 3
 	};
+	/** @type {Array<Array<[number, number, number]>>} */ const lutCurveSpecular = [
+		[[
+			0,
+			0,
+			0
+		], [
+			1,
+			0,
+			0
+		]],
+		[
+			[
+				0,
+				0,
+				0
+			],
+			[
+				.05,
+				0,
+				0
+			],
+			[
+				.8,
+				.038,
+				.1578947
+			],
+			[
+				1,
+				.11,
+				0
+			]
+		],
+		[[
+			0,
+			.03,
+			-.1052632
+		], [
+			1,
+			0,
+			0
+		]]
+	];
+	/** @type {Array<Array<[number, number, number]>>} */ const lutCurveFresnel = [
+		[[
+			0,
+			0,
+			0
+		], [
+			1,
+			0,
+			0
+		]],
+		[
+			[
+				0,
+				.3,
+				-.1052632
+			],
+			[
+				.175,
+				.23,
+				-.6263158
+			],
+			[
+				.6,
+				.05,
+				-.2105263
+			],
+			[
+				1,
+				0,
+				-.1052632
+			]
+		],
+		[
+			[
+				.005,
+				.35,
+				-.1052632
+			],
+			[
+				.173,
+				.319,
+				-.2052632
+			],
+			[
+				.552,
+				.051,
+				-.2105263
+			],
+			[
+				1,
+				.001,
+				0
+			]
+		]
+	];
 	/**
 	* Custom THREE.ShaderMaterial using the LUT shader from Miitomo.
 	* @augments {THREE.ShaderMaterial}
 	*/
 	var LUTShaderMaterial = class LUTShaderMaterial extends three.ShaderMaterial {
-		/** @enum {number} */
-		static LUTSpecularTextureType = {
-			NONE: 0,
-			DEFAULT_02: 1,
-			SKIN_01: 2,
-			MAX: 3
-		};
-		/** @enum {number} */
-		static LUTFresnelTextureType = {
-			NONE: 0,
-			DEFAULT_02: 1,
-			SKIN_01: 2,
-			MAX: 3
-		};
-		/**
-		* LUT definitions for materials used in the original shader.
-		* Taken from XMLs in the same folder as the original TGAs..
-		* @typedef {Object<LUTSpecularTextureType, HermitianCurve>} SpecularLUT
-		* @typedef {Object<LUTFresnelTextureType, HermitianCurve>} FresnelLUT
-		* @type {{ specular: SpecularLUT, fresnel: FresnelLUT }}
-		* @private
-		*/
-		static _lutDefinitions = {
-			specular: {
-				[LUTShaderMaterial.LUTSpecularTextureType.NONE]: new HermitianCurve([{
-					x: 0,
-					y: 0,
-					dx: 0,
-					dy: 0
-				}, {
-					x: 1,
-					y: 0,
-					dx: 0,
-					dy: 0
-				}]),
-				[LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02]: new HermitianCurve([
-					{
-						x: 0,
-						y: 0,
-						dx: 0,
-						dy: 0
-					},
-					{
-						x: .05,
-						y: 0,
-						dx: 0,
-						dy: 0
-					},
-					{
-						x: .8,
-						y: .038,
-						dx: .157894736842105,
-						dy: .157894736842105
-					},
-					{
-						x: 1,
-						y: .11,
-						dx: 0,
-						dy: 0
-					}
-				]),
-				[LUTShaderMaterial.LUTSpecularTextureType.SKIN_01]: new HermitianCurve([{
-					x: 0,
-					y: .03,
-					dx: -.105263157894737,
-					dy: -.105263157894737
-				}, {
-					x: 1,
-					y: 0,
-					dx: 0,
-					dy: 0
-				}])
-			},
-			fresnel: {
-				[LUTShaderMaterial.LUTFresnelTextureType.NONE]: new HermitianCurve([{
-					x: 0,
-					y: 0,
-					dx: 0,
-					dy: 0
-				}, {
-					x: 1,
-					y: 0,
-					dx: 0,
-					dy: 0
-				}]),
-				[LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02]: new HermitianCurve([
-					{
-						x: 0,
-						y: .3,
-						dx: -.105263157894734,
-						dy: -.105263157894734
-					},
-					{
-						x: .175,
-						y: .23,
-						dx: -.626315789473681,
-						dy: -.626315789473681
-					},
-					{
-						x: .6,
-						y: .05,
-						dx: -.210526315789474,
-						dy: -.210526315789474
-					},
-					{
-						x: 1,
-						y: 0,
-						dx: -.105263157894737,
-						dy: -.105263157894737
-					}
-				]),
-				[LUTShaderMaterial.LUTFresnelTextureType.SKIN_01]: new HermitianCurve([
-					{
-						x: .005,
-						y: .35,
-						dx: -.105263157894734,
-						dy: -.105263157894734
-					},
-					{
-						x: .173,
-						y: .319,
-						dx: -.205263157894734,
-						dy: -.205263157894734
-					},
-					{
-						x: .552,
-						y: .051,
-						dx: -.210526315789474,
-						dy: -.210526315789474
-					},
-					{
-						x: 1,
-						y: .001,
-						dx: 0,
-						dy: 0
-					}
-				])
-			}
-		};
-		/** @type {Object<FFLModulateType, LUTSpecularTextureType>} */
-		static lutSpecularTypes = [
-			LUTShaderMaterial.LUTSpecularTextureType.SKIN_01,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTSpecularTextureType.SKIN_01,
-			LUTShaderMaterial.LUTSpecularTextureType.SKIN_01,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTSpecularTextureType.NONE,
-			LUTShaderMaterial.LUTSpecularTextureType.NONE,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTSpecularTextureType.DEFAULT_02
-		];
-		/** @type {Object<FFLModulateType, LUTFresnelTextureType>} */
-		static lutFresnelTypes = [
-			LUTShaderMaterial.LUTFresnelTextureType.SKIN_01,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTFresnelTextureType.SKIN_01,
-			LUTShaderMaterial.LUTFresnelTextureType.SKIN_01,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTFresnelTextureType.NONE,
-			LUTShaderMaterial.LUTFresnelTextureType.NONE,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02,
-			LUTShaderMaterial.LUTFresnelTextureType.DEFAULT_02
+		/** Table mapping modulate type to LUT type (specular and fresnel use the same mapping). */
+		static lutTypes = [
+			LUTTextureType.SKIN_01,
+			LUTTextureType.DEFAULT_02,
+			LUTTextureType.SKIN_01,
+			LUTTextureType.SKIN_01,
+			LUTTextureType.DEFAULT_02,
+			LUTTextureType.DEFAULT_02,
+			LUTTextureType.DEFAULT_02,
+			LUTTextureType.NONE,
+			LUTTextureType.NONE,
+			LUTTextureType.DEFAULT_02,
+			LUTTextureType.DEFAULT_02
 		];
 		/**
 		* Cached LUT textures to avoid redundant generation.
 		* @typedef {Object} LUTTextures
-		* @property {Object<LUTSpecularTextureType, THREE.DataTexture>} specular -
-		* Specular LUT textures indexed by LUT type.
-		* @property {Object<LUTSpecularTextureType, THREE.DataTexture>} fresnel -
-		* Fresnel LUT textures indexed by LUT type.
+		* @property {Array<THREE.DataTexture>} specular - Specular LUT textures indexed by {@link LUTTextureType}.
+		* @property {Array<THREE.DataTexture>} fresnel - Fresnel LUT textures indexed by {@link LUTTextureType}.
 		*/
-		/**
-		* @type {LUTTextures|null}
-		* @private
-		*/
-		static _lutTextures = null;
+		/** @type {LUTTextures|null} @private */ static _lutTextures = null;
 		/**
 		* Generates and return LUT textures.
 		* @param {number} [lutSize] - Width of the LUT.
 		* @returns {LUTTextures} Specular and fresnel LUT textures.
 		* @public
 		*/
-		static getLUTTextures(lutSize = 512) {
+		static getLUTTextures(lutSize = DEFAULT_LUT_SIZE) {
 			if (LUTShaderMaterial._lutTextures) return LUTShaderMaterial._lutTextures;
-			const textures = {
-				specular: {},
-				fresnel: {}
+			const length = LUTTextureType.COUNT;
+			LUTShaderMaterial._lutTextures = {
+				specular: Array.from({ length }),
+				fresnel: Array.from({ length })
 			};
 			const r8 = Number(three.REVISION) <= 136 ? 1024 : three.RedFormat;
 			/**
 			* Helper function to generate LUT textures.
-			* @param {Object<number, HermitianCurve>} lutType - The mapping for LUT type to {@link HermitanCurve}.
-			* @param {Object<number, THREE.DataTexture>} target -
-			* The {@link LUTTextures} type instance to emit textures to.
+			* @param {Array<[number, number, number][]>} curveMap - Mapping from {@link LUTTextureType} to curve.
+			* @param {Array<THREE.DataTexture>} target - Output map to populate.
 			*/
-			function generateLUTTextures(lutType, target) {
-				for (const key in lutType) {
-					const lutData = lutType[key].generateLUT(lutSize);
-					target[Number(key)] = Object.assign(new three.DataTexture(lutData, lutSize, 1, r8, three.UnsignedByteType), {
-						colorSpace: three.LinearSRGBColorSpace,
-						needsUpdate: true
-					});
+			function generateLUTTextures(curveMap, target) {
+				const newProps = {
+					colorSpace: three.LinearSRGBColorSpace,
+					needsUpdate: true
+				};
+				for (let i = 0; i < LUTTextureType.COUNT; i++) {
+					const lutData = generateLUT(curveMap[i]);
+					target[i] = Object.assign(new three.DataTexture(lutData, lutSize, 1, r8, three.UnsignedByteType), newProps);
 				}
 			}
-			generateLUTTextures(LUTShaderMaterial._lutDefinitions.specular, textures.specular);
-			generateLUTTextures(LUTShaderMaterial._lutDefinitions.fresnel, textures.fresnel);
-			LUTShaderMaterial._lutTextures = textures;
-			return textures;
+			generateLUTTextures(lutCurveSpecular, LUTShaderMaterial._lutTextures.specular);
+			generateLUTTextures(lutCurveFresnel, LUTShaderMaterial._lutTextures.fresnel);
+			return LUTShaderMaterial._lutTextures;
 		}
 		/** @type {THREE.Color} */
 		static defaultHSLightGroundColor = /* @__PURE__ */ new three.Color(.87843, .72157, .5898);
@@ -1149,26 +1073,17 @@ else
 		* @param {FFLModulateType} value - The new modulateType value.
 		*/
 		set modulateType(value) {
-			/**
-			* @type {FFLModulateType}
-			* @private
-			*/
-			this._modulateType = value;
+			/** @type {FFLModulateType} @private */ this._modulateType = value;
 			const needsColorDarken = value === 1 || value === 4 || this.modulateMode === 0 && value === 9;
 			this.uniforms.uColor0Multiply.value = needsColorDarken ? .902 : 1;
 			const lutTextures = LUTShaderMaterial.getLUTTextures();
-			const specular = LUTShaderMaterial.lutSpecularTypes[value];
-			const fresnel = LUTShaderMaterial.lutFresnelTypes[value];
-			if (specular === void 0 || fresnel === void 0) return;
-			const lutSpecTexture = lutTextures.specular[specular];
-			const lutFresTexture = lutTextures.fresnel[fresnel];
-			this.uniforms.uLUTSpecTexture = { value: lutSpecTexture };
-			this.uniforms.uLUTFresTexture = { value: lutFresTexture };
-			this.uniforms.uAlphaTest = { value: value >= 6 && value <= 8 };
-			/**
-			* @type {THREE.Side|undefined}
-			* @package
-			*/
+			const lutType = LUTShaderMaterial.lutTypes[value];
+			if (lutType !== void 0) {
+				this.uniforms.uLUTSpecTexture = { value: lutTextures.specular[lutType] };
+				this.uniforms.uLUTFresTexture = { value: lutTextures.fresnel[lutType] };
+				this.uniforms.uAlphaTest = { value: value >= 6 && value <= 8 };
+			}
+			/** @type {THREE.Side|undefined} @package */
 			this._side = this.side;
 			this.side = value === 6 ? three.DoubleSide : this.side;
 		}
