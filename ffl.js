@@ -3267,19 +3267,19 @@ class TextureShaderMaterial extends THREE.ShaderMaterial {
 					#include <alphamap_fragment>
 #ifdef USE_MAP
 					if (modulateMode == 2) { // RGB_LAYERED
-						vec3 rgb = diffuse.rgb * pixel.r +
-									colorG.rgb * pixel.g +
-									colorB.rgb * pixel.b;
-						color = vec4(rgb, pixel.a);
+						vec3 c = diffuse.rgb * sampledDiffuseColor.r +
+								colorG.rgb * sampledDiffuseColor.g +
+								colorB.rgb * sampledDiffuseColor.b;
+						diffuseColor = vec4(c, sampledDiffuseColor.a);
 					} else if (modulateMode == 3) { // ALPHA
-						color = vec4(diffuse.rgb * pixel.r, pixel.r);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.r, sampledDiffuseColor.r);
 					} else if (modulateMode == 4) { // LUMINANCE_ALPHA (glass)
-						color = vec4(diffuse.rgb * pixel.g, pixel.r);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.g, sampledDiffuseColor.r);
 					} else if (modulateMode == 5) { // ALPHA_OPA (cap)
-						color = vec4(diffuse.rgb * pixel.r, 1.0);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.r, 1.0);
 					}
 
-					if (modulateMode != 0 && color.a == 0.0) { // != CONSTANT
+					if (modulateMode != 0 && diffuseColor.a == 0.0) { // != CONSTANT
 						discard; // Alpha discard for mask texture.
 					}
 #endif
