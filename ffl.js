@@ -141,24 +141,26 @@ const FFLModulateMode = {
  * @public
  */
 const FFLModulateType = {
-	SHAPE_FACELINE: 0,
-	SHAPE_BEARD: 1,
-	SHAPE_NOSE: 2,
-	SHAPE_FOREHEAD: 3,
-	SHAPE_HAIR: 4,
-	SHAPE_CAP: 5,
-	SHAPE_MASK: 6,
-	SHAPE_NOSELINE: 7,
-	SHAPE_GLASS: 8,
-	MUSTACHE: 9,
-	MOUTH: 10,
-	EYEBROW: 11,
-	EYE: 12,
-	MOLE: 13,
-	FACE_MAKE: 14,
-	FACE_LINE: 15,
-	FACE_BEARD: 16,
-	FILL: 17,
+	OPA_FACELINE: 0,
+	OPA_BEARD: 1,
+	OPA_NOSE: 2,
+	OPA_FOREHEAD: 3,
+	OPA_HAIR: 4,
+	OPA_CAP: 5,
+	XLU_MASK: 6,
+	XLU_NOSELINE: 7,
+	XLU_GLASS: 8,
+	CUSTOM_BODY: 9,
+	CUSTOM_PANTS: 10,
+	MASK_MUSTACHE: 9,
+	MASK_MOUTH: 10,
+	MASK_EYEBROW: 11,
+	MASK_EYE: 12,
+	MASK_MOLE: 13,
+	FACELINE_MAKE: 14,
+	FACELINE_TEX: 15,
+	FACELINE_BEARD: 16,
+	MASK_ALPHA_CLEAR: 17,
 	SHAPE_MAX: 9
 };
 
@@ -1886,7 +1888,7 @@ class CharModel {
 		// Note: FFL includes three different bounding boxes for each
 		// FFLModelType. This only creates one box per CharModel.
 		const excludeFromBox = /* @__PURE__ */ new Set([
-			FFLModulateType.SHAPE_MASK, FFLModulateType.SHAPE_GLASS]);
+			FFLModulateType.XLU_MASK, FFLModulateType.XLU_GLASS]);
 		// Create bounding box selectively excluding mask and glass.
 		const box = /* @__PURE__ */ new THREE.Box3();
 
@@ -2609,8 +2611,8 @@ class DrawParam {
 		const texture = /** @type {THREE.Texture} */ (textureManager.get(texturePtr));
 		console.assert(texture, `_getTextureFromModulateParam: Texture not found for ${texturePtr}.`);
 		// Selective apply mirrored repeat (not supported on NPOT/mipmap textures for WebGL 1.0)
-		const applyMirrorTypes = /* @__PURE__ */ new Set([FFLModulateType.SHAPE_FACELINE,
-			FFLModulateType.SHAPE_CAP, FFLModulateType.SHAPE_GLASS]);
+		const applyMirrorTypes = /* @__PURE__ */ new Set([FFLModulateType.OPA_FACELINE,
+			FFLModulateType.OPA_CAP, FFLModulateType.XLU_GLASS]);
 		// ^^ Faceline, cap, and glass. NOTE that faceline texture won't go through here
 		if (applyMirrorTypes.has(modulateParam.type)) {
 			texture.wrapS = THREE.MirroredRepeatWrapping;
@@ -2658,7 +2660,7 @@ class DrawParam {
 		} else
 		*/
 		if (modulateMode !== 0 && modulateType >= FFLModulateType.SHAPE_MAX &&
-			modulateType <= FFLModulateType.MOLE) {
+			modulateType <= FFLModulateType.MASK_MOLE) {
 			// Mask Textures
 			return {
 				blending: THREE.CustomBlending,
@@ -2666,8 +2668,8 @@ class DrawParam {
 				blendSrcAlpha: THREE.SrcAlphaFactor,
 				blendDst: THREE.DstAlphaFactor
 			};
-		} else if (modulateMode !== 0 && modulateType >= FFLModulateType.FACE_MAKE &&
-			modulateType <= FFLModulateType.FILL) {
+		} else if (modulateMode !== 0 && modulateType >= FFLModulateType.FACELINE_MAKE &&
+			modulateType <= FFLModulateType.MASK_ALPHA_CLEAR) {
 			// Faceline Texture
 			return {
 				blending: THREE.CustomBlending,
@@ -2703,7 +2705,7 @@ class DrawParam {
 			: null;
 
 		// Set transparent property for Xlu/mask and higher.
-		const transparent = modulateParam.type >= FFLModulateType.SHAPE_MASK;
+		const transparent = modulateParam.type >= FFLModulateType.XLU_MASK;
 
 		// Disable lighting if this is a 2D plane (mask/faceline) and not opaque (body/pants).
 		const lightEnable = !(modulateParam.type >= FFLModulateType.SHAPE_MAX &&
@@ -3028,8 +3030,8 @@ const ModelTexturesConverter = {
 	 * @public
 	 */
 	convModelTexturesToRGBA(charModel, renderer, materialTextureClass) {
-		const convertTextureForTypes = /* @__PURE__ */ new Set([FFLModulateType.SHAPE_CAP,
-			FFLModulateType.SHAPE_NOSELINE, FFLModulateType.SHAPE_GLASS]);
+		const convertTextureForTypes = /* @__PURE__ */ new Set([FFLModulateType.OPA_CAP,
+			FFLModulateType.XLU_NOSELINE, FFLModulateType.XLU_GLASS]);
 
 		for (const mesh of /** @type {Array<MeshWithTexture>} */ (charModel.meshes.children)) {
 			if (mesh.geometry.userData.modulateType !== undefined &&
