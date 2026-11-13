@@ -950,8 +950,8 @@ class FFL {
 	/**
 	 * Initializes FFL by copying the resource into heap and calling FFLInitRes.
 	 * It will first wait for the Emscripten module to be ready.
-	 * @param {Uint8Array|Response} resource - The FFL resource data. Use a Uint8Array
-	 * if you have the raw bytes, or a fetch response containing the FFL resource file.
+	 * @param {Parameters<FFL._loadDataIntoHeap>[0] | Promise<Parameters<FFL._loadDataIntoHeap>[0]>} resource -
+	 * The FFL resource data.
 	 * @param {Module|Promise<Module>|function(): Promise<Module>} moduleOrPromise - The Emscripten module
 	 * by itself (window.Module when MODULARIZE=0), as a promise (window.Module() when MODULARIZE=1),
 	 * or as a function returning a promise (window.Module when MODULARIZE=1).
@@ -989,14 +989,14 @@ class FFL {
 		/** @type {FFLResourceDesc|null} */
 		let desc = null;
 		try {
-			// If resource is itself a promise (fetch() result), wait for it to finish.
+			// If resource is itself a promise (e.g. fetch() usage), wait for it to finish.
 			if (resource instanceof Promise) {
 				resource = await resource;
 			}
 
-			// Load the resource (Uint8Array/fetch Response) into heap.
+			// Load the resource (Uint8Array/ArrayBuffer) into heap.
 			const { pointer: heapPtr, size: heapSize } =
-				await FFL._loadDataIntoHeap(resource, module);
+				FFL._loadDataIntoHeap(resource, module);
 			// console.debug(`FFL.initWithResource: Resource loaded into heap. Pointer: ${heapPtr}, Size: ${heapSize}`);
 
 			// Initialize and pack FFLResourceDesc.
@@ -1058,77 +1058,36 @@ class FFL {
 	}
 
 	/**
-	 * Loads data from TypedArray or fetch response directly into Emscripten heap.
-	 * If passed a fetch response, it streams it directly into memory and avoids copying.
-	 * @param {ArrayBuffer|Uint8Array|Response} resource - The resource data.
-	 * Use a Fetch response to stream directly, or a Uint8Array if you only have the raw bytes.
+	 * Loads data directly into Emscripten heap.
+	 * @param {ArrayBuffer|Uint8Array} resource - The resource data.
 	 * @param {Module} module - The Emscripten module instance.
-	 * @returns {Promise<{pointer: number, size: number}>} Pointer and size of the allocated heap memory.
-	 * @throws {Error} resource must be a Uint8Array or fetch that can be streamed and has Content-Length.
+	 * @returns The allocated heap memory.
+	 * @throws {Error} resource must be a Uint8Array or ArrayBuffer.
 	 * @private
 	 */
-	static async _loadDataIntoHeap(resource, module) {
+	static _loadDataIntoHeap(resource, module) {
 		// These need to be accessible by the catch statement:
-		let heapSize;
-		let heapPtr;
+		let size;
+		let pointer;
 		try {
-			// Copy resource into heap.
 			if (resource instanceof ArrayBuffer) {
 				resource = new Uint8Array(resource);
 			}
 			if (resource instanceof Uint8Array) {
 				// Comes in as Uint8Array, allocate and set it.
-				heapSize = resource.length;
-				heapPtr = module._malloc(heapSize);
+				size = resource.length;
+				pointer = module._malloc(size);
 				// console.debug(`_loadDataIntoHeap: Loading from buffer. Size: ${heapSize}, Pointer: ${heapPtr}`);
-				// Allocate and set this area in the heap as the passed buffer.
-				module.HEAPU8.set(resource, heapPtr);
-			} else if (resource instanceof Response) {
-				// Handle as fetch response.
-				if (!resource.ok) {
-					throw new Error(`_loadDataIntoHeap: Failed to fetch resource at URL = ${resource.url}, response code = ${resource.status}`);
-				}
-				// Throw an error if it response body cannot be streamed.
-				if (!resource.body) {
-					throw new Error(`_loadDataIntoHeap: Fetch response body is null (resource.body = ${resource.body})`);
-				}
-				// Get the total size of the resource from the headers.
-				const contentLength = resource.headers.get('Content-Length');
-				if (!contentLength) {
-					// Cannot stream the response. Read as ArrayBuffer and re-invoke function.
-					console.debug('_loadDataIntoHeap: Fetch response is missing Content-Length, falling back to reading as ArrayBuffer.');
-					return FFL._loadDataIntoHeap(await resource.arrayBuffer(), module);
-				}
-
-				// Allocate into heap using the Content-Length.
-				heapSize = Number.parseInt(contentLength, 10);
-				heapPtr = module._malloc(heapSize);
-
-				// console.debug(`loadDataIntoHeap: Streaming from fetch response. ` +
-				// 	`Size: ${heapSize}, pointer: ${heapPtr}, URL: ${resource.url}`);
-
-				// Begin reading and streaming chunks into the heap.
-				const reader = resource.body.getReader();
-				let offset = heapPtr;
-				while (true) {
-					const { done, value } = await reader.read();
-					if (done) {
-						break;
-					}
-					// Copy value directly into HEAPU8 with offset.
-					module.HEAPU8.set(value, offset);
-					offset += value.length;
-				}
+				// Allocate and copy this area into the heap.
+				module.HEAPU8.set(resource, pointer);
 			} else {
-				throw new TypeError('loadDataIntoHeap: type is not Uint8Array or Response');
+				throw new TypeError('loadDataIntoHeap: type is not Uint8Array or ArrayBuffer');
 			}
 
-			return { pointer: heapPtr, size: heapSize };
+			return { pointer, size };
 		} catch (error) {
 			// Free memory upon exception, if allocated.
-			if (heapPtr) {
-				module._free(heapPtr);
-			}
+			pointer && module._free(pointer);
 			throw error;
 		}
 	}

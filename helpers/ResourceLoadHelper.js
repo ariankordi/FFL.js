@@ -26,9 +26,10 @@ class ResourceLoadHelper {
 	/**
 	 * @param {Object} options - Initialization options.
 	 * @param {HTMLElement} options.container - The container element to inject the widget's HTML into.
-	 * @param {string|Promise<Response>|Response|Uint8Array|null} options.initialResource
+	 * @param {string|Uint8Array|null} options.initialResource
 	 * - The initial resource URL, fetch Response, or null to prompt for a resource to load.
-	 * @param {function((Response|Uint8Array)):Promise<void>} options.onLoad - Callback invoked when resource is loaded.
+	 * @param {function(Uint8Array|ArrayBuffer): Promise<void>} options.onLoad -
+	 * Callback invoked when resource is loaded.
 	 */
 	constructor({ container, initialResource, onLoad }) {
 		if (!container) {
@@ -206,8 +207,6 @@ class ResourceLoadHelper {
 			let loaded;
 			if (typeof resource === 'string') {
 				loaded = await ResourceLoadHelper._loadFromURL(resource);
-			} else if (resource instanceof Promise) {
-				loaded = await resource;
 			} else if (resource instanceof Uint8Array) {
 				loaded = resource;
 			} else {
@@ -260,7 +259,7 @@ class ResourceLoadHelper {
 	 * unzipped via fflate, and then return a Uint8Array.
 	 * Otherwise, the original Response is returned for streaming.
 	 * @param {string} url - The URL to fetch.
-	 * @returns {Promise<(Response|Uint8Array)>}
+	 * @returns {Promise<Uint8Array|ArrayBuffer>}
 	 * The returned fetch Response, or Uint8Array if the resource is from a zip.
 	 * @private
 	 */
@@ -277,7 +276,7 @@ class ResourceLoadHelper {
 			return ResourceLoadHelper._maybeUnzipResource(buffer);
 		}
 		// Otherwise, pass along the Response as-is so initializeFFL can stream it.
-		return response;
+		return await response.arrayBuffer();
 	}
 
 	/**

@@ -80,7 +80,7 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 			renderer.setSize(300, 300);
 			document.body.append(renderer.domElement);
 			// NOTE: You need to get AFLResHigh_2_3.dat from somewhere.
-			const ffl = await FFL.initWithResource(fetch('../AFLResHigh_2_3.dat'),
+			const ffl = await FFL.initWithResource(await (await fetch('../AFLResHigh_2_3.dat')).arrayBuffer(),
 				// If not using a CDN like esm.sh, then pass just "ModuleFFL" to CharModel directly.
 				ModuleFFL({locateFile: () => 'https://esm.sh/gh/ariankordi/FFL.js@v2.2.2/ffl-emscripten.wasm'}));
 			/** Mii data from NNID: JasmineChlora */
@@ -100,7 +100,7 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 
 There are builds that don't need ES modules/"import" available in `dist/`, for example: `dist/ffl.browser.js`.
 
-Shaders are available in global namespace (`window.FFLShaderMaterial`), but FFL.js itself is dropped in the `FFLjs` namespace. Example: `await FFLjs.FFL.initWithResource(fetch('../AFLResHigh_2_3.dat'), ModuleFFL)`
+Shaders are available in global namespace (`window.FFLShaderMaterial`), but FFL.js itself is dropped in the `FFLjs` namespace. Example: `await FFLjs.FFL.initWithResource(await (await fetch('../AFLResHigh_2_3.dat')).arrayBuffer(), ModuleFFL)`
 
 To actually use this, you'll need to use a UMD build of Three.js. They stopped supporting UMD, so the last one is r160: `https://unpkg.com/three@0.160.0/build/three.min.js`
 

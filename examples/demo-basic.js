@@ -844,7 +844,7 @@ function setupCharModelForm() {
 
 /**
  * Callback invoked once the FFL resource is loaded.
- * @param {Response | Uint8Array} resource - Resource data compatible with initializeFFL.
+ * @param {ArrayBuffer | Uint8Array} resource - Resource data compatible with initializeFFL.
  */
 async function callInitializeFFL(resource) {
 	// If FFL is already initialized, exit it first.
