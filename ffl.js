@@ -323,8 +323,8 @@ function _unpackFFLiCharInfo(u8, ptr) {
 	const view = new DataView(u8.buffer, ptr);
 	const name = new TextDecoder('utf-16le').decode(new Uint16Array(u8.buffer, ptr + 180, 11));
 	const creator = new TextDecoder('utf-16le').decode(new Uint16Array(u8.buffer, ptr + 202, 11));
-	const createID = new Uint8Array(u8.buffer, 264, 10);
-	const authorID = new Uint8Array(u8.buffer, 280, 8);
+	const createID = new Uint8Array(u8.buffer, ptr + 264, 10).slice();
+	const authorID = new Uint8Array(u8.buffer, ptr + 280, 8).slice();
 	return {
 		miiVersion: view.getInt32(0, true),
 		faceType: view.getInt32(4, true),
