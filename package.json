@@ -52,7 +52,13 @@
   "homepage": "https://github.com/ariankordi/FFL.js",
   "peerDependencies": {
     "@types/three": ">= 0.144.0",
+    "fflate": "~0.8.2",
     "three": ">= 0.144.0"
+  },
+  "peerDependenciesMeta": {
+    "fflate": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@cdklabs/eslint-plugin": "^2.0.2",

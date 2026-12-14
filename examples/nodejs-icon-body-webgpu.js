@@ -101,6 +101,7 @@ async function loadGLTFFromFS(path) {
  * @returns {Promise<void>} Completes when the models are loaded into the array.
  */
 const preloadBodyTemplates = templates =>
+	// eslint-disable-next-line @cdklabs/promiseall-no-unbounded-parallelism -- Always exactly two models.
 	Promise.all([loadGLTFFromFS(maleBodyPath),
 		loadGLTFFromFS(femaleBodyPath)]).then((values) => {
 		templates[0] = values[0];

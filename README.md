@@ -52,10 +52,10 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 	<script type="importmap">
 		{
 			"imports": {
-				"three": "https://esm.sh/three@0.177.0",
-				"three/": "https://esm.sh/three@0.177.0/",
 				"FFL.js": "https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2",
 				"FFL.js/": "https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2/"
+				"three": "https://esm.sh/three@0.180.0",
+				"three/": "https://esm.sh/three@0.180.0/",
 			}
 		}
 	</script>
