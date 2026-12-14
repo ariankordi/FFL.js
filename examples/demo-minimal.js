@@ -6,7 +6,7 @@ import FFLShaderMaterial from '../materials/FFLShaderMaterial.js';
 import ResourceLoadHelper from '../helpers/ResourceLoadHelper.js';
 
 // Assumes that the Emscripten module is already imported from elsewhere.
-/** @type {import('../ffl-emscripten.cjs')} */
+/** @type {import('../emscripten/ffl-emscripten.cjs')} */
 const ModuleFFL = /** @type {*} */ (globalThis).ModuleFFL;
 
 // Snippets to help with decoding to bytes.

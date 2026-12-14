@@ -28,9 +28,11 @@ class ParamColorNode extends AttributeNode {
 		super('', 'vec4');
 	}
 
+	/** @override */
 	// eslint-disable-next-line class-methods-use-this -- Needs to be a method for the inherited class.
 	getAttributeName = () => '_color';
 
+	/** @override */
 	generate(/** @type {import('three/webgpu').NodeBuilder} */ builder) {
 		return builder.hasGeometryAttribute(
 			this.getAttributeName()

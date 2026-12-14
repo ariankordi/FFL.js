@@ -12,7 +12,7 @@ import { addWebGPUExtensions, createThreeRenderer, encodeBmpImage } from '../hel
 // Standard non-Node dependencies:
 import { FFL, CharModel, ModelIcon } from '../ffl.js';
 import FFLShaderNodeMaterial from '../materials/FFLShaderNodeMaterial.js';
-import ModuleFFL from './ffl-emscripten-single-file.cjs';
+import ModuleFFL from '../emscripten/ffl-emscripten-single-file.cjs';
 
 /* globals process Buffer -- Node.js */
 

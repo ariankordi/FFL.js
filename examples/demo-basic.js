@@ -9,7 +9,7 @@ import {
 	makeExpressionFlag, checkExpressionChangesShapes,
 	ModelIcon, FFLExpression
 } from '../ffl.js';
-// import * as ModuleFFLImport from '../ffl-emscripten.cjs'; // Build with EXPORT_ES6 to not be UMD.
+// import * as ModuleFFLImport from '../emscripten/ffl-emscripten.cjs'; // Build with EXPORT_ES6 to not be UMD.
 // Material classes.
 import FFLShaderMaterial from '../materials/FFLShaderMaterial.js';
 import LUTShaderMaterial from '../materials/LUTShaderMaterial.js';
@@ -21,7 +21,7 @@ import NigaoeShaderMaterial from '../materials/NigaoeShaderMaterial.js';
 import ResourceLoadHelper from '../helpers/ResourceLoadHelper.js';
 
 // Assumes that the Emscripten module is already imported from elsewhere.
-/** @type {import('../ffl-emscripten.cjs')} */
+/** @type {import('../emscripten/ffl-emscripten.cjs')} */
 const ModuleFFL = /** @type {*} */ (globalThis).ModuleFFL;
 
 // Snippets to help with decoding to bytes.

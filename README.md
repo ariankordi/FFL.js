@@ -69,10 +69,10 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 		import { FFL, CharModel, FFLCharModelDescDefault, ModelIcon } from 'FFL.js';
 		import FFLShaderMaterial from 'FFL.js/materials/FFLShaderMaterial.js';
 		// NOTE:
-		// - In the browser, when not using esm.sh, ffl-emscripten.cjs needs
+		// - In the browser, when not using esm.sh, emscripten/ffl-emscripten.cjs needs
 		// to be included in a <script> tag since it's not a proper ES module.
-		// - For Node.js, you need to use examples/ffl-emscripten-single-file.cjs.
-		import ModuleFFL from 'FFL.js/ffl-emscripten.cjs';
+		// - For Node.js, you need to use emscripten/ffl-emscripten-single-file.cjs.
+		import ModuleFFL from 'FFL.js/emscripten/ffl-emscripten.cjs';
 
 		// The example below renders a simple icon.
 		(async function () {
@@ -82,7 +82,7 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 			// NOTE: You need to get AFLResHigh_2_3.dat from somewhere.
 			const ffl = await FFL.initWithResource(await (await fetch('../AFLResHigh_2_3.dat')).arrayBuffer(),
 				// If not using a CDN like esm.sh, then pass just "ModuleFFL" to CharModel directly.
-				ModuleFFL({locateFile: () => 'https://esm.sh/gh/ariankordi/FFL.js@v2.2.2/ffl-emscripten.wasm'}));
+				ModuleFFL({locateFile: () => 'https://esm.sh/gh/ariankordi/FFL.js@v2.2.2/emscripten/ffl-emscripten.wasm'}));
 			/** Mii data from NNID: JasmineChlora */
 			const data = Uint8Array.fromHex('000d142a303f434b717a7b84939ba6b2bbbec5cbc9d0e2ea010d15252b3250535960736f726870757f8289a0a7aeb1');
 			const model = new CharModel(ffl, data, FFLCharModelDescDefault,

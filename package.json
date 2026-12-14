@@ -36,9 +36,9 @@
       "types": "./dist/materials/*.d.mts",
       "default": "./materials/*.mjs"
     },
-    "./ffl-emscripten.cjs": {
-      "types": "./dist/ffl-emscripten.d.cts",
-      "default": "./ffl-emscripten.cjs"
+    "./emscripten/ffl-emscripten.cjs": {
+      "types": "./emscripten/ffl-emscripten.d.cts",
+      "default": "./emscripten/ffl-emscripten.cjs"
     },
     "./helpers/*": "./helpers/*",
     "./materials/*": "./materials/*",
