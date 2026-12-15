@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import eslint from '@eslint/js';
 import { defineConfig, globalIgnores, includeIgnoreFile } from '@eslint/config-helpers';
@@ -217,5 +218,6 @@ export default defineConfig([
 		'**/*.min.js' // Minified JavaScript files
 	]),
 	includeIgnoreFile(gitignorePath),
-	includeIgnoreFile(gitExcludePath)
+	// Make sure .git/info/exclude exists (i.e., a proper repo and not a zip or worktree) before using it.
+	...(existsSync(gitExcludePath) ? [includeIgnoreFile(gitExcludePath)] : [])
 ]);
