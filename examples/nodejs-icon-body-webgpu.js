@@ -69,7 +69,7 @@ function parseHexOrBase64ToBytes(text) {
 const maleBodyPath = './miibodymiddle male test.glb';
 const femaleBodyPath = './miibodymiddle female test.glb';
 
-const pantsColorDefault = pantsColors[PantsColor.RedRegular].clone().convertLinearToSRGB();
+const pantsColorDefault = pantsColors[PantsColor.RedRegular].clone();
 
 /** @typedef {import('three/examples/jsm/loaders/GLTFLoader.js').GLTF} GLTF */
 /**

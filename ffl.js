@@ -432,6 +432,7 @@ function _verifyCharInfo(ptr, ffl, verifyName = false) {
 function getRandomCharInfo(ffl, gender = FFLGender.ALL, age = FFLAge.ALL, race = FFLRace.ALL) {
 	const mod = ffl.module;
 	const ptr = mod._malloc(FFLiCharInfo_size);
+	mod.HEAPU8.fill(0, ptr, ptr + FFLiCharInfo_size); // Zero out before using the structure.
 	mod._FFLiGetRandomCharInfo(ptr, gender, age, race);
 	const result = mod.HEAPU8.slice(ptr, ptr + FFLiCharInfo_size);
 	mod._free(ptr);
@@ -1692,10 +1693,8 @@ class CharModel {
 	 * @public
 	 * @todo TODO: Can they edit the CharInfo to justify this method so they can get it out?
 	 */
-	/*
 	getStoreData() {
-		// Serialize the CharInfo.
-		const charInfoData = FFLiCharInfo.pack(this._model.charInfo);
+		const charInfoData = this.charInfoBytes; // Use the CharInfo as-is.
 
 		const mod = this._module;
 		// Allocate function arguments.
@@ -1717,7 +1716,6 @@ class CharModel {
 
 		return storeData;
 	}
-	*/
 
 	// Accessor methods:
 
@@ -1975,10 +1973,11 @@ const PantsColor = {
 
 /** @type {Object<PantsColor, THREE.Color>} */
 const pantsColors = {
-	[PantsColor.GrayNormal]: /* @__PURE__ */ new THREE.Color(0x40474E),
-	[PantsColor.BluePresent]: /* @__PURE__ */ new THREE.Color(0x28407A),
-	[PantsColor.RedRegular]: /* @__PURE__ */ new THREE.Color(0x702015),
-	[PantsColor.GoldSpecial]: /* @__PURE__ */ new THREE.Color(0xC0A030)
+	// Reference: https://github.com/ariankordi/FFL-Testing/blob/renderer-server-prototype/include/PantsColor.h
+	[PantsColor.GrayNormal]: /* @__PURE__ */ new THREE.Color(0.2509804, 0.2745099, 0.30588239),
+	[PantsColor.BluePresent]: /* @__PURE__ */ new THREE.Color(0.1568628, 0.2509804, 0.4705883),
+	[PantsColor.RedRegular]: /* @__PURE__ */ new THREE.Color(0.43921569, 0.1254902, 0.0627451),
+	[PantsColor.GoldSpecial]: /* @__PURE__ */ new THREE.Color(0.75294119, 0.627451, 0.1882353)
 };
 
 // // ---------------------------------------------------------------------
