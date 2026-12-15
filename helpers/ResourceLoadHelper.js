@@ -1,9 +1,6 @@
 // @ts-check
 
 import { unzipSync } from 'fflate';
-const fflate = { unzipSync };
-
-/** @typedef {Error & {responseStatus: number}} ErrorAndResponseStatus */
 
 /**
  * A helper component to load the FFL resource, particularly for demos.
@@ -14,22 +11,70 @@ const fflate = { unzipSync };
  * // Construct new instance.
  * const loader = new ResourceLoadHelper({
  *	 container: document.getElementById('resourceContainer'), // Container for the UI.
- *	 initialResource: resourceURLOrFetchResponse, // Set to null for none.
+ *	 initialResource: resourceURLOrBytes, // Set to null for none.
  *	 onLoad: async (resourceData) => {
  *     // Call initializeFFL(resourceData, window.ModuleFFL).
  *     // Then set up your Three.js scene and use FFL.js.
  *	 }
  * });
- * loader.init(); // Creates element and attempts initial load.
+ * loader.init(); // Inserts the widget and attempts initial load.
  */
 class ResourceLoadHelper {
 	/**
+	 * Inner HTML of the widget's <details> element. Elements that
+	 * change are marked with data-part.
+	 * @private
+	 */
+	static _widgetHTML = `
+		<style>
+			.ffl-resource-helper { max-width: 40em; margin: 1em 0; padding: 0.5em 1em; border: 1px solid #8886; border-radius: 6px; }
+			.ffl-resource-helper summary { cursor: pointer; font-weight: bold; }
+			.ffl-resource-helper p, .ffl-resource-helper form { margin: 0.75em 0 0; }
+			.ffl-resource-helper small { display: block; margin-top: 0.25em; opacity: 0.75; }
+			.ffl-resource-helper [data-part=error] { margin: 0.75em 0 0; padding: 0.5em; border: 1px solid red; border-radius: 4px; }
+			.ffl-resource-helper [data-part=fetch-error] { padding-left: 0.5em; border-left: 4px solid orange; }
+			.ffl-resource-helper form { display: flex; align-items: flex-end; gap: 0.5em; }
+			.ffl-resource-helper form label { flex: 1; }
+			.ffl-resource-helper form input[type=text] { box-sizing: border-box; width: 100%; }
+		</style>
+		<summary>Resource File <span data-part="status">(Not Loaded)</span></summary>
+		<p>
+			FFL.js needs the Mii rendering resource (<code>AFLResHigh_2_3.dat</code> or <code>FFLResHigh.dat</code>) to work.
+			<a href="https://github.com/ariankordi/FFL.js/blob/master/README.md" target="_blank"><b>See the README for details.</b></a>
+		</p>
+		<div data-part="error" hidden></div>
+		<p data-part="fetch-error" hidden>
+			Could not fetch the resource file. Upload it below instead, or
+			<a href="https://github.com/ariankordi/FFL.js/blob/master/README.md" target="_blank">refer to the README</a>.
+		</p>
+		<p>
+			<label>
+				Upload an FFL/AFL resource file (.dat or .zip):
+				<input type="file" data-part="file-input" accept=".zip,.dat">
+			</label>
+			<small>
+				If you need one, <a target="_blank" href="https://web.archive.org/web/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip">download it from archive.org</a> and put it here. (The link won't work here b/c CORS)
+			</small>
+		</p>
+		<form data-part="url-form">
+			<!-- Psst: If you are lurking, you can try this URL: http://ia-proxy.fs3d.net:8989/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip -->
+			<!-- That is a CORS proxy hosted by Kaeru Team. However, since it is plain HTTP, it won't work from HTTPS. -->
+			<label>
+				Or load it from a URL with CORS enabled:
+				<input type="text" data-part="url-input" placeholder="https://cdn.jsdelivr.net/gh/GloriousGlider8/gloriousglider8.github.io@8aab6ba/assets/FFLResMiddle.dat">
+			</label>
+			<input type="submit" value="Load">
+		</form>
+	`;
+
+	/**
 	 * @param {Object} options - Initialization options.
-	 * @param {HTMLElement} options.container - The container element to inject the widget's HTML into.
+	 * @param {HTMLElement} options.container - The container element to insert the widget into.
 	 * @param {string|Uint8Array|null} options.initialResource
-	 * - The initial resource URL, fetch Response, or null to prompt for a resource to load.
-	 * @param {function(Uint8Array|ArrayBuffer): Promise<void>} options.onLoad -
+	 * - The initial resource URL or bytes, or null to use the meta tag or prompt for a resource.
+	 * @param {function(Uint8Array): Promise<void>} options.onLoad -
 	 * Callback invoked when resource is loaded.
+	 * @throws {Error} Throws if the container is missing.
 	 */
 	constructor({ container, initialResource, onLoad }) {
 		if (!container) {
@@ -41,269 +86,137 @@ class ResourceLoadHelper {
 		this.initialResource = initialResource;
 		/** The callback to load the resource back into. */
 		this.onLoad = onLoad;
-		/** The HTML ID of the widget including a timestamp. */
-		this.widgetId = `res-widget-${Date.now()}`;
+
+		// Build the widget now; it is inserted into the container by init().
+		const details = document.createElement('details');
+		details.className = 'ffl-resource-helper';
+		details.innerHTML = ResourceLoadHelper._widgetHTML;
+		/**
+		 * @param {string} name - The data-part attribute of the element.
+		 * @returns {HTMLElement} The element, which must exist.
+		 * @throws {TypeError} Throws if the element is missing from the widget HTML.
+		 */
+		const part = (name) => {
+			const element = details.querySelector(`[data-part="${name}"]`);
+			if (!(element instanceof HTMLElement)) {
+				throw new TypeError(`ResourceLoadHelper: widget part "${name}" is missing.`);
+			}
+			return element;
+		};
+		/** @private */
+		this._details = details;
+		/** @private */
+		this._status = part('status');
+		/** @private */
+		this._error = part('error');
+		/** @private */
+		this._fetchError = part('fetch-error');
+		/** @private */
+		this._urlInput = /** @type {HTMLInputElement} */ (part('url-input'));
+
+		const fileInput = /** @type {HTMLInputElement} */ (part('file-input'));
+		fileInput.addEventListener('change', () => {
+			const file = fileInput.files && fileInput.files[0];
+			if (file) {
+				this._load(async () => new Uint8Array(await file.arrayBuffer()));
+			}
+		});
+
+		const urlForm = /** @type {HTMLFormElement} */ (part('url-form'));
+		urlForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const url = this._urlInput.value.trim();
+			if (!url) {
+				return;
+			}
+			urlForm.inert = true; // Disable the form while submitting.
+			try {
+				await this._load(() => ResourceLoadHelper._fetchBytes(url));
+			} finally {
+				urlForm.inert = false;
+			}
+		});
 	}
 
 	/**
 	 * Initialize the resource loader.
-	 * Sets up the widget UI and attempts initial resource load.
-	 * @throws {Error} Throws if detailsEl needs to be opened but is null or undefined.
+	 * Inserts the widget into the container and attempts initial resource load.
 	 */
 	async init() {
 		/** Query selector for default resource fetch path, where the path is in content. */
 		const DEFAULT_RESOURCE_FETCH_PATH_SELECTOR = 'meta[itemprop=ffl-js-resource-fetch-path]';
 
-		this._createWidget(); // Insert the widget's HTML into the container.
-		if (this.initialResource) {
-			// Attempt to load initial resource.
-			await this._loadResource(this.initialResource);
-		} else {
-			// If no resource is explicitly passed in, try to read this meta tag.
-			const defaultURL = /** @type {HTMLMetaElement|null} */
-				(document.querySelector(DEFAULT_RESOURCE_FETCH_PATH_SELECTOR))?.content?.trim();
-			// Open widget if no initial resource is specified.
-			if (defaultURL) {
-				(this.urlInput) && (this.urlInput.value = defaultURL);
-				await this._loadResource(defaultURL);
-				return;
-			}
-
-			// Otherwise, there is no default.
-			if (!this.detailsEl) {
-				throw new Error('ResourceLoadHelper.init: Tried to open detailsEl but it is null or undefined.');
-			}
-			this.detailsEl.open = true;
+		this.container.append(this._details);
+		const initial = this.initialResource;
+		if (initial instanceof Uint8Array) {
+			await this._load(async () => initial);
+			return;
 		}
+		// If no resource is explicitly passed in, try to read this meta tag.
+		const meta = /** @type {HTMLMetaElement|null} */
+			(document.querySelector(DEFAULT_RESOURCE_FETCH_PATH_SELECTOR));
+		const url = initial || (meta ? meta.content.trim() : '');
+		if (url) {
+			this._urlInput.value = url;
+			await this._load(() => ResourceLoadHelper._fetchBytes(url));
+			return;
+		}
+		// Otherwise, there is no default, so open the widget.
+		this._details.open = true;
 	}
 
 	/**
-	 * Create the HTML widget using a multiline string.
-	 * The widget includes:
-	 * - A summary with the label and a separate status span.
-	 * - A dedicated error span for 404-specific messages.
-	 * - A file input and a URL form.
+	 * Get the resource bytes, unzip them if needed, and pass them to onLoad.
+	 * Errors from any step, including onLoad, are shown in the widget.
+	 * @param {function(): Promise<Uint8Array>} getBytes - Returns the raw file contents.
 	 * @private
 	 */
-	_createWidget() {
-		/** Inline HTML for the widget, inserted into {@link this.container}. */
-		const html = `
-			<details id="${this.widgetId}">
-				<summary>
-					<span id="${this.widgetId}-label">Resource File</span>
-					<span id="${this.widgetId}-status-loaded" style="display: none;">(Loaded)</span>
-					<span id="${this.widgetId}-status-not-loaded">(Not Loaded)</span>
-				</summary>
-				<div id="${this.widgetId}-error" style="border: 1px solid red; padding: 0.5em; margin-bottom: 0.5em; display:none;"></div>
-				<div id="${this.widgetId}-fetch-error" style="display: none; margin-top: 0.5em; font-size: 0.9em; color: orange;">
-					Could not fetch resource. You will need to download it below, or otherwise
-					<a href="https://github.com/ariankordi/FFL.js/blob/master/README.md" target="_blank">refer to the README for more details.</a>
-				</div>
-				<div>
-					<label for="${this.widgetId}-file-input">
-						Upload an FFL/AFL resource file from .dat or .zip.
-						<div style="font-size: 12px;">
-							If you need it, download it here: <a target="_blank" href="https://web.archive.org/web/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip">https://web.archive.org/web/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip</a>
-							<br><i>Note that you cannot enter this link below.</i>
-						</div>
-					</label>
-					<input type="file" id="${this.widgetId}-file-input" accept=".zip,.dat">
-				</div>
-				<div style="margin-top: 0.5em;">
-					<form id="${this.widgetId}-url-form">
-						<!-- Psst: If you are lurking, you can try this URL: http://ia-proxy.fs3d.net:8989/20180502054513/http://download-cdn.miitomo.com/native/20180125111639/android/v2/asset_model_character_mii_AFLResHigh_2_3_dat.zip -->
-						<!-- That is a CORS proxy hosted by Kaeru Team. However, since it is plain HTTP, it will only work from a plain HTTP site or file:// -->
-						<input type="text" id="${this.widgetId}-url-input" placeholder="Or enter a URL to the resource (Needs CORS enabled)." size="50">
-						<input type="submit" id="${this.widgetId}-url-button">
-					</form>
-				</div>
-			</details>
-		`;
-		// Inject the HTML directly into the container.
-		this.container.insertAdjacentHTML('beforeend', html);
-		// Define all elements within the container.
-		this.detailsEl = /** @type {HTMLDetailsElement} */ (document.getElementById(this.widgetId));
-		this.errorSpan = /** @type {HTMLElement} */ (document.getElementById(`${this.widgetId}-error`));
-		this.fetchErrorEl = /** @type {HTMLElement} */ (document.getElementById(`${this.widgetId}-fetch-error`));
-		this.labelSpan = /** @type {HTMLElement} */ (document.getElementById(`${this.widgetId}-label`));
-		this.statusLoadedSpan = /** @type {HTMLElement} */ (document.getElementById(`${this.widgetId}-status-loaded`));
-		this.statusNotLoadedSpan = /** @type {HTMLElement} */ (document.getElementById(`${this.widgetId}-status-not-loaded`));
-
-		// File input event handler.
-		const fileInput = /** @type {HTMLInputElement} */ (document.getElementById(`${this.widgetId}-file-input`));
-		fileInput.addEventListener('change', () => {
-			if (fileInput.files && fileInput.files[0]) {
-				this._loadFromFile(fileInput.files[0]);
-			}
-		});
-
-		// URL form event handler.
-		const urlForm = /** @type {HTMLFormElement} */ (document.getElementById(`${this.widgetId}-url-form`));
-		this.urlInput = /** @type {HTMLInputElement} */ (document.getElementById(`${this.widgetId}-url-input`));
-		const urlButton = /** @type {HTMLInputElement} */ (document.getElementById(`${this.widgetId}-url-button`));
-		urlForm.addEventListener('submit', async (e) => {
-			e.preventDefault();
-			const url = this.urlInput?.value.trim();
-			if (!url) {
-				return;
-			}
-			urlButton.disabled = true; // Disable button while submitting.
-			try {
-				await this._loadResource(url);
-			} finally {
-				urlButton.disabled = false;
-			}
-		});
-	}
-
-	/**
-	 * Display an error message in the widget.
-	 * Also, open the widget to alert the user.
-	 * @param {string} message - The error message.
-	 * @private
-	 */
-	_displayError(message) {
-		if (this.errorSpan) {
-			this.errorSpan.textContent = message;
-			this.errorSpan.style.display = 'block';
-		}
-		// Show the specific fetch error if error contains "Failed to fetch"
-		if (this.fetchErrorEl) {
-			this.fetchErrorEl.style.display = message.includes('Failed to fetch')
-				? 'initial'
-				: 'none';
-		}
-		if (this.detailsEl) {
-			this.detailsEl.open = true;
-		}
-		console.error(message);
-	}
-
-	/**
-	 * Clear any error message currently displayed.
-	 * @private
-	 */
-	_clearError() {
-		if (this.errorSpan) {
-			this.errorSpan.textContent = '';
-			this.errorSpan.style.display = 'none';
-		}
-		if (this.fetchErrorEl) {
-			this.fetchErrorEl.style.display = 'none';
-		}
-	}
-
-	/**
-	 * Load a resource from either a URL (string) or a Promise.
-	 * If the resource URL ends with ".zip" (or if its contents indicate a zip),
-	 * then process and pass a Uint8Array to onLoad. Otherwise, pass the fetch Response.
-	 * @param {string|Response|Promise<Response>|Uint8Array} resource - The resource URL or promise.
-	 * @throws {TypeError}
-	 * @private
-	 */
-	async _loadResource(resource) {
-		this._clearError();
+	async _load(getBytes) {
+		this._error.hidden = true;
+		this._fetchError.hidden = true;
 		try {
-			let loaded;
-			if (typeof resource === 'string') {
-				loaded = await ResourceLoadHelper._loadFromURL(resource);
-			} else if (resource instanceof Uint8Array) {
-				loaded = resource;
-			} else {
-				throw new TypeError('_loadResource: Unexpected type for resource passed in.');
-			}
-
-			/* await */this.onLoad(loaded); // Invoke the onLoad callback with the loaded resource.
-			this._updateWidgetStatus(); // Update status indicating success.
+			const resource = ResourceLoadHelper._maybeUnzipResource(await getBytes());
+			await this.onLoad(resource);
+			this._status.textContent = '(Loaded)';
 		} catch (error) {
-			const errorMsg = `${error instanceof Error ? error.message : error}` || 'Unknown error';
-			this._displayError(errorMsg);
-		}
-	}
-
-	/**
-	 * Toggle loaded/unloaded status spans.
-	 * @private
-	 */
-	_updateWidgetStatus() {
-		if (this.statusLoadedSpan && this.statusNotLoadedSpan) {
-			this.statusLoadedSpan.style.display = 'inline';
-			this.statusNotLoadedSpan.style.display = 'none';
-		}
-	}
-
-	/**
-	 * Handle the file selected via file upload.
-	 * Reads the file as an ArrayBuffer and processes it.
-	 * @param {File} file - The uploaded file.
-	 * @private
-	 */
-	async _loadFromFile(file) {
-		try {
-			// Get file as ArrayBuffer.
-			const buffer = await file.arrayBuffer();
-			// const buffer = await ResourceLoadHelper._bufferFromFile(file);
-			// Potentially unzip it and convert to Uint8Array.
-			const loadedResource = ResourceLoadHelper._maybeUnzipResource(buffer);
-			this._clearError(); // Clear previous errors.
-			await this.onLoad(loadedResource); // Call user callback.
-			this._updateWidgetStatus(); // Toggle "Not Loaded" to "Loaded"
-		} catch (error) {
-			this._displayError(`${error instanceof Error ? error.message : error}`);
+			const message = `${error instanceof Error ? error.message : error}` || 'Unknown error';
+			this._error.textContent = message;
+			this._error.hidden = false;
+			// Point to the README when the resource could not be fetched at all.
+			this._fetchError.hidden = !message.includes('Failed to fetch');
+			this._details.open = true;
+			console.error(error);
 		}
 	}
 
 	/**
 	 * Fetch the resource from a URL.
-	 * If the URL ends with ".zip", it will be fetched, converted to an ArrayBuffer,
-	 * unzipped via fflate, and then return a Uint8Array.
-	 * Otherwise, the original Response is returned for streaming.
 	 * @param {string} url - The URL to fetch.
-	 * @returns {Promise<Uint8Array|ArrayBuffer>}
-	 * The returned fetch Response, or Uint8Array if the resource is from a zip.
+	 * @returns {Promise<Uint8Array>} The response body.
+	 * @throws {Error} Throws if the response status is not OK.
 	 * @private
 	 */
-	static async _loadFromURL(url) {
+	static async _fetchBytes(url) {
 		const response = await fetch(url);
 		if (!response.ok) {
-			const err = new Error(`_fetchResource: Failed to fetch resource at URL = ${url}, HTTP status = ${response.status}`);
-			// /** @type {ErrorAndResponseStatus} */ (err).responseStatus = response.status;
-			throw err;
+			throw new Error(`_fetchBytes: Failed to fetch resource at URL = ${url}, HTTP status = ${response.status}`);
 		}
-		// If URL ends with ".zip", process unzipping.
-		if (url.endsWith('.zip')) {
-			const buffer = await response.arrayBuffer();
-			return ResourceLoadHelper._maybeUnzipResource(buffer);
-		}
-		// Otherwise, pass along the Response as-is so initializeFFL can stream it.
-		return await response.arrayBuffer();
+		return new Uint8Array(await response.arrayBuffer());
 	}
 
 	/**
-	 * Process an ArrayBuffer to check if it represents a zip.
-	 * If it is a zip (detected by "PK" magic), use fflate to unzip and return the .dat resource.
-	 * Otherwise, wrap and return a Uint8Array.
-	 * @param {ArrayBuffer} buffer - The raw data.
-	 * @returns {Uint8Array} The data as Uint8Array.
-	 * @throws {Error} Throws if file was not found in zip.
+	 * If the data is a zip (detected by "PK" magic), extract the .dat resource from it with fflate.
+	 * Otherwise, return the data unchanged.
+	 * @param {Uint8Array} data - The raw file contents.
+	 * @returns {Uint8Array} The resource data.
+	 * @throws {Error} Throws if the zip exceeds the limits below or has no resource file.
 	 * @private
 	 */
-	static _maybeUnzipResource(buffer) {
+	static _maybeUnzipResource(data) {
 		/** Expected file suffix for valid files. */
 		const EXPECTED_SUFFIX_IN_ZIP = '.dat';
 		/** Expected fourcc header. */
 		const EXPECTED_FOURCC_IN_ZIP = 'FFRA';
-		/** Prefix for zip file magic. */
-		const ZIP_MAGIC_PREFIX = 'PK';
-
-		/** Get magic/fourcc of the file. */
-		const magic = String.fromCharCode(...new Uint8Array(buffer.slice(0, 2)));
-		if (!magic.startsWith(ZIP_MAGIC_PREFIX)) {
-			// Not a zip file. Return the raw data as Uint8Array.
-			return new Uint8Array(buffer);
-		}
-
-		// Constants for zip decompression.
 		/** Maximum allowed number of files in the zip. */
 		const MAX_FILES = 5;
 		/** Maximum allowed directory recursion level. */
@@ -311,36 +224,34 @@ class ResourceLoadHelper {
 		/** Minimum allowed file size in bytes (90 kb). */
 		const MIN_FILE_SIZE = 90 * 1024;
 
-		/** Unzip the data with fflate. */
-		const files = fflate.unzipSync(new Uint8Array(buffer));
-		/** File entries as [name, data] pairs. */
-		const entries = Object.entries(files);
-		if (entries.length > MAX_FILES) {
-			// Fail if too many files.
-			throw new Error(`_maybeUnzipResource: Amount of files in zip exceeded ${MAX_FILES}.`);
+		if (data[0] !== 0x50 || data[1] !== 0x4B) { // "PK"
+			return data;
 		}
-		for (const [name, data] of entries) { // Begin iterating.
-			/** Calculate directory recursion level. */
-			const level = name.split('/').length - 1;
-			if (level > MAX_RECURSION_LEVEL) {
-				// Fail if recursion level too deep.
-				throw new Error(`_maybeUnzipResource: Recursion level in zip exceeded ${MAX_RECURSION_LEVEL}.`);
+
+		// Check the limits from the zip directory, so that only .dat files are decompressed.
+		let fileCount = 0;
+		const files = unzipSync(data, {
+			filter: (file) => {
+				if (++fileCount > MAX_FILES) {
+					throw new Error(`_maybeUnzipResource: Amount of files in zip exceeded ${MAX_FILES}.`);
+				}
+				if (file.name.split('/').length - 1 > MAX_RECURSION_LEVEL) {
+					throw new Error(`_maybeUnzipResource: Recursion level in zip exceeded ${MAX_RECURSION_LEVEL}.`);
+				}
+				if (!file.name.endsWith(EXPECTED_SUFFIX_IN_ZIP)) {
+					return false;
+				}
+				if (file.originalSize < MIN_FILE_SIZE) {
+					throw new Error(`_maybeUnzipResource: File in zip ${file.name} is smaller than minimum: ${MIN_FILE_SIZE}.`);
+				}
+				return true;
 			}
-			if (!name.endsWith(EXPECTED_SUFFIX_IN_ZIP)) {
-				continue;
-			}
-			if (data.length < MIN_FILE_SIZE) {
-				// Fail if file is too small.
-				throw new Error(`_maybeUnzipResource: File in zip ${name} is smaller than minimum: ${MIN_FILE_SIZE}.`);
-			}
-			/** Peek first 4 bytes for fourcc. */
-			const header = String.fromCharCode(...data.slice(0, 4));
-			if (header === EXPECTED_FOURCC_IN_ZIP) {
-				// Needed file was found. Return now.
-				return data;
+		});
+		for (const fileData of Object.values(files)) {
+			if (String.fromCharCode(...fileData.subarray(0, 4)) === EXPECTED_FOURCC_IN_ZIP) {
+				return fileData;
 			}
 		}
-		// Still in the zip file path but didn't find the file.
 		throw new Error(`_maybeUnzipResource: Input was a zip, but no file with required fourcc (${EXPECTED_FOURCC_IN_ZIP}) or suffix (${EXPECTED_SUFFIX_IN_ZIP}) was found in it.`);
 	}
 }
