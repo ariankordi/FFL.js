@@ -152,20 +152,13 @@ The library is using eslint, so I recommend linting if you ever want to contribu
 
 Additionally use `npm run-script check-types` to validate types, and `npm run-script prepare` to make `.d.ts` definitions and `.browser.js` builds.
 
+<!--
 ### Wishlist
-* **I would love to have more demos/examples.**
-	- Body model rendering and accurate scaling
-	- Editing Mii data (CharInfo)
-	- Export models using Three.js GLTFExporter
-	- Render a ton of icons + make random Mii data
-	- TBD: Headwear, linear gamma
-
 * Add an option to switch color space (`FFLSetLinearGammaMode`), needs to be kept track of per-CharModel.
 * Create unit tests with good coverage.
   - Can be split into non-rendering, WebGL 1.0, and WebGPU.
   - There can be tests for each branch/expected feature, and material class.
   - Tests for matching renders - icon images or model exports would be fantastic.
-<!--
 * Consider a "minimal" WASM binary (<70K?) w/o ninTexUtils, FFLiDatabaseRandom, maybe using DecompressionStream from JS
 * Potentially split code into files. This has already been planned, search: `// TODO PATH:`
   - But since the library is just 4000 lines and relatively thin (40 KB as of writing), there's a risk of overcomplication.
