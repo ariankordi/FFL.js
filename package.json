@@ -40,6 +40,7 @@
       "types": "./emscripten/ffl-emscripten.d.cts",
       "default": "./emscripten/ffl-emscripten.cjs"
     },
+    "./emscripten/*": "./emscripten/*",
     "./helpers/*": "./helpers/*",
     "./materials/*": "./materials/*",
     "./examples/*": "./examples/*"

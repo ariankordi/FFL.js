@@ -20,7 +20,7 @@ JavaScript bindings to use FFL, the Wii U Mii renderer decompilation, in Three.j
     * Just ESM import `ffl.js` and materials. In dist/ there are `.d.ts` definitions and browser non-module versions.
     * Base library is 130 KB minified.
     <!-- 130 ~= ffl.browser.min.js = 38.5 + ffl-emscripten.js = 5 + ffl-emscripten.wasm = 84.2 -->
-  - Tested from Three.js r144 up to r183 (latest as of writing), WebGL 1/2 and WebGPU.
+  - Tested from Three.js r144 up to r184 (latest as of writing), WebGL 1/2 and WebGPU.
     * For WebGPU, use [`FFLShaderNodeMaterial`](materials/FFLShaderNodeMaterial.js). For r152 and later, opt out of sRGB by following the link above.
 
 There are two demos within `examples`: `demo-basic.html` and `demo-minimal.html`, both of which just show spinning Mii heads.
@@ -53,9 +53,9 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 		{
 			"imports": {
 				"FFL.js": "https://esm.sh/*gh/ariankordi/FFL.js@v2.3.0",
-				"FFL.js/": "https://esm.sh/*gh/ariankordi/FFL.js@v2.3.0/"
+				"FFL.js/": "https://esm.sh/*gh/ariankordi/FFL.js@v2.3.0/",
 				"three": "https://esm.sh/three@0.180.0",
-				"three/": "https://esm.sh/three@0.180.0/",
+				"three/": "https://esm.sh/three@0.180.0/"
 			}
 		}
 	</script>

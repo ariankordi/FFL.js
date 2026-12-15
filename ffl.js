@@ -1687,6 +1687,8 @@ class CharModel {
 
 	/**
 	 * Serializes the CharModel data to FFLStoreData.
+	 * NOTE: The data must have a name, as Studio data without one
+	 * fails CharInfo verification with reason 45 if it doesn't.
 	 * @returns {Uint8Array} The exported FFLStoreData.
 	 * @throws {Error} Throws if call to _FFLpGetStoreDataFromCharInfo
 	 * returns false, usually when CharInfo verification fails.

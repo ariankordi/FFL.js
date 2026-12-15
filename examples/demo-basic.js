@@ -864,7 +864,6 @@ async function callInitializeFFL(resource) {
  * to {@link callInitializeFFL} and calls {@link setupCharModelForm}.
  */
 async function main() {	// Initialize FFL.
-	// await callInitializeFFL(window.ffljsResourceFetchResponse);
 	// ffl.module._FFLSetLinearGammaMode(1); // Use linear gamma colors in FFL.
 
 	setupCharModelForm();

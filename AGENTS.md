@@ -33,7 +33,7 @@ const ffl = await FFL.initWithResource(await (await fetch(url)).arrayBuffer(), M
 | Know which expressions are usable | `charModel.expressions`; `setExpression` throws `ExpressionNotSet` for others |
 | Place something above the head (speech bubble, name tag) | `charModel.boundingBox` (excludes invisible shapes; `Box3.setFromObject` is too large) |
 | Read the Mii data | `charModel.charInfo` (unpacked, read-only snapshot) or `charModel.charInfoBytes` (raw 288-byte FFLiCharInfo) |
-| Export the Mii as FFLStoreData (96 bytes) | `charModel.getStoreData()` |
+| Export the Mii as FFLStoreData (96 bytes) | `charModel.getStoreData()`; the Mii must have a name, otherwise it throws (verification reason 45), as with Mii Studio data |
 | Random Mii data | `getRandomCharInfo(ffl, gender, age, race)` |
 | Render an icon to a canvas | `ModelIcon.create(charModel, renderer, { width, height })`; the default camera is `ModelIcon.getCamera()` |
 | Free a model | `charModel.dispose()` |
