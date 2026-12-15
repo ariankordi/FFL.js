@@ -61,6 +61,7 @@ export type Module = {
     _FFLInitRes: (arg0: number, arg1: number) => any;
     _FFLInitResGPUStep: () => any;
     _FFLExit: () => any;
+    _FFLGetExpression: (arg0: number) => number;
     _FFLGetFavoriteColor: (arg0: number, arg1: number) => any;
     _FFLGetFacelineColor: (arg0: number, arg1: number) => any;
     _FFLSetTextureFlipY: (arg0: boolean) => any;
@@ -106,24 +107,26 @@ export namespace FFLModulateMode {
  */
 export type FFLModulateType = number;
 export namespace FFLModulateType {
-    let SHAPE_FACELINE: number;
-    let SHAPE_BEARD: number;
-    let SHAPE_NOSE: number;
-    let SHAPE_FOREHEAD: number;
-    let SHAPE_HAIR: number;
-    let SHAPE_CAP: number;
-    let SHAPE_MASK: number;
-    let SHAPE_NOSELINE: number;
-    let SHAPE_GLASS: number;
-    let MUSTACHE: number;
-    let MOUTH: number;
-    let EYEBROW: number;
-    let EYE: number;
-    let MOLE: number;
-    let FACE_MAKE: number;
-    let FACE_LINE: number;
-    let FACE_BEARD: number;
-    let FILL: number;
+    let OPA_FACELINE: number;
+    let OPA_BEARD: number;
+    let OPA_NOSE: number;
+    let OPA_FOREHEAD: number;
+    let OPA_HAIR: number;
+    let OPA_CAP: number;
+    let XLU_MASK: number;
+    let XLU_NOSELINE: number;
+    let XLU_GLASS: number;
+    let CUSTOM_BODY: number;
+    let CUSTOM_PANTS: number;
+    let MASK_MUSTACHE: number;
+    let MASK_MOUTH: number;
+    let MASK_EYEBROW: number;
+    let MASK_EYE: number;
+    let MASK_MOLE: number;
+    let FACELINE_MAKE: number;
+    let FACELINE_TEX: number;
+    let FACELINE_BEARD: number;
+    let MASK_ALPHA_CLEAR: number;
     let SHAPE_MAX: number;
 }
 /**
@@ -284,8 +287,8 @@ export class FFL {
     /**
      * Initializes FFL by copying the resource into heap and calling FFLInitRes.
      * It will first wait for the Emscripten module to be ready.
-     * @param {Uint8Array|Response} resource - The FFL resource data. Use a Uint8Array
-     * if you have the raw bytes, or a fetch response containing the FFL resource file.
+     * @param {Parameters<FFL._loadDataIntoHeap>[0] | Promise<Parameters<FFL._loadDataIntoHeap>[0]>} resource -
+     * The FFL resource data.
      * @param {Module|Promise<Module>|function(): Promise<Module>} moduleOrPromise - The Emscripten module
      * by itself (window.Module when MODULARIZE=0), as a promise (window.Module() when MODULARIZE=1),
      * or as a function returning a promise (window.Module when MODULARIZE=1).
@@ -294,7 +297,7 @@ export class FFL {
      * that can later be passed into `FFL.dispose()`.
      * @public
      */
-    public static initWithResource(resource: Uint8Array | Response, moduleOrPromise: Module | Promise<Module> | (() => Promise<Module>)): Promise<FFL>;
+    public static initWithResource(resource: Parameters<typeof FFL._loadDataIntoHeap>[0] | Promise<Parameters<typeof FFL._loadDataIntoHeap>[0]>, moduleOrPromise: Module | Promise<Module> | (() => Promise<Module>)): Promise<FFL>;
     /**
      * @typedef {Object} FFLResourceDesc
      * @property {Array<number>} pData
@@ -304,13 +307,11 @@ export class FFL {
     /** @private */
     private static _packFFLResourceDesc;
     /**
-     * Loads data from TypedArray or fetch response directly into Emscripten heap.
-     * If passed a fetch response, it streams it directly into memory and avoids copying.
-     * @param {ArrayBuffer|Uint8Array|Response} resource - The resource data.
-     * Use a Fetch response to stream directly, or a Uint8Array if you only have the raw bytes.
+     * Loads data directly into Emscripten heap.
+     * @param {ArrayBuffer|Uint8Array} resource - The resource data.
      * @param {Module} module - The Emscripten module instance.
-     * @returns {Promise<{pointer: number, size: number}>} Pointer and size of the allocated heap memory.
-     * @throws {Error} resource must be a Uint8Array or fetch that can be streamed and has Content-Length.
+     * @returns The allocated heap memory.
+     * @throws {Error} resource must be a Uint8Array or ArrayBuffer.
      * @private
      */
     private static _loadDataIntoHeap;
@@ -594,10 +595,10 @@ export class CharModel {
         roomIndex: number;
         positionInRoom: number;
         birthPlatform: number;
-        createID: Uint8Array<ArrayBufferLike>;
+        createID: Uint8Array<ArrayBuffer>;
         padding_0: number;
         authorType: number;
-        authorID: Uint8Array<ArrayBufferLike>;
+        authorID: Uint8Array<ArrayBuffer>;
     };
     /**
      * Raw FFLiCharInfo bytes, captured at construction time.
@@ -683,7 +684,7 @@ export class CharModel {
      * in which case CharModel.facelineColor should be used. Access .texture on this object to
      * get a {@link THREE.Texture} from it. It becomes invalid if the CharModel is disposed.
      */
-    getFaceline(): THREE.RenderTarget | null;
+    getFaceline: () => THREE.RenderTarget | null;
     /**
      * Gets the mask texture, or the texture containing facial
      * features such as eyes, mouth, eyebrows, etc. This is wrapped
@@ -695,7 +696,7 @@ export class CharModel {
      * Access .texture on this object to get a {@link THREE.Texture} from it.
      * It becomes invalid if the CharModel is disposed.
      */
-    getMask(expression?: FFLExpression): THREE.RenderTarget | null;
+    getMask: (expression?: FFLExpression) => THREE.RenderTarget | null;
     /**
      * Gets a vector in which to scale the body model for this CharModel.
      * @returns {THREE.Vector3Like} Scale vector for the body model.
@@ -709,7 +710,7 @@ export class CharModel {
      * The colorInfo object needed by SampleShaderMaterial.
      * @public
      */
-    public getColorInfo(isSpecial?: boolean): import("./materials/SampleShaderMaterial.js").SampleShaderMaterialColorInfo;
+    public getColorInfo: (isSpecial?: boolean) => import("./materials/SampleShaderMaterial.js").SampleShaderMaterialColorInfo;
     /**
      * Serializes the CharModel data to FFLStoreData.
      * @returns {Uint8Array} The exported FFLStoreData.
@@ -718,6 +719,7 @@ export class CharModel {
      * @public
      * @todo TODO: Can they edit the CharInfo to justify this method so they can get it out?
      */
+    public getStoreData(): Uint8Array;
     /**
      * The current expression for this CharModel.
      * Read-only. Use setExpression to set the expression.
@@ -1045,10 +1047,10 @@ declare function _unpackFFLiCharInfo(u8: Uint8Array, ptr: number): {
     roomIndex: number;
     positionInRoom: number;
     birthPlatform: number;
-    createID: Uint8Array<ArrayBufferLike>;
+    createID: Uint8Array<ArrayBuffer>;
     padding_0: number;
     authorType: number;
-    authorID: Uint8Array<ArrayBufferLike>;
+    authorID: Uint8Array<ArrayBuffer>;
 };
 /**
  * *

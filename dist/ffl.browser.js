@@ -72,6 +72,7 @@ three = __toESM(three);
 	* @property {function(number, number): *} _FFLInitRes
 	* @property {function(): *} _FFLInitResGPUStep
 	* @property {function(): *} _FFLExit
+	* @property {function(number): number} _FFLGetExpression
 	* @property {function(number, number): *} _FFLGetFavoriteColor
 	* @property {function(number, number): *} _FFLGetFacelineColor
 	* @property {function(boolean): *} _FFLSetTextureFlipY
@@ -139,24 +140,26 @@ three = __toESM(three);
 	* @public
 	*/
 	const FFLModulateType = {
-		SHAPE_FACELINE: 0,
-		SHAPE_BEARD: 1,
-		SHAPE_NOSE: 2,
-		SHAPE_FOREHEAD: 3,
-		SHAPE_HAIR: 4,
-		SHAPE_CAP: 5,
-		SHAPE_MASK: 6,
-		SHAPE_NOSELINE: 7,
-		SHAPE_GLASS: 8,
-		MUSTACHE: 9,
-		MOUTH: 10,
-		EYEBROW: 11,
-		EYE: 12,
-		MOLE: 13,
-		FACE_MAKE: 14,
-		FACE_LINE: 15,
-		FACE_BEARD: 16,
-		FILL: 17,
+		OPA_FACELINE: 0,
+		OPA_BEARD: 1,
+		OPA_NOSE: 2,
+		OPA_FOREHEAD: 3,
+		OPA_HAIR: 4,
+		OPA_CAP: 5,
+		XLU_MASK: 6,
+		XLU_NOSELINE: 7,
+		XLU_GLASS: 8,
+		CUSTOM_BODY: 9,
+		CUSTOM_PANTS: 10,
+		MASK_MUSTACHE: 9,
+		MASK_MOUTH: 10,
+		MASK_EYEBROW: 11,
+		MASK_EYE: 12,
+		MASK_MOLE: 13,
+		FACELINE_MAKE: 14,
+		FACELINE_TEX: 15,
+		FACELINE_BEARD: 16,
+		MASK_ALPHA_CLEAR: 17,
 		SHAPE_MAX: 9
 	};
 	/**
@@ -287,8 +290,8 @@ three = __toESM(three);
 		const view = new DataView(u8.buffer, ptr);
 		const name = new TextDecoder("utf-16le").decode(new Uint16Array(u8.buffer, ptr + 180, 11));
 		const creator = new TextDecoder("utf-16le").decode(new Uint16Array(u8.buffer, ptr + 202, 11));
-		const createID = new Uint8Array(u8.buffer, 264, 10);
-		const authorID = new Uint8Array(u8.buffer, 280, 8);
+		const createID = new Uint8Array(u8.buffer, ptr + 264, 10).slice();
+		const authorID = new Uint8Array(u8.buffer, ptr + 280, 8).slice();
 		return {
 			miiVersion: view.getInt32(0, true),
 			faceType: view.getInt32(4, true),
@@ -387,6 +390,7 @@ three = __toESM(three);
 	function getRandomCharInfo(ffl, gender = FFLGender.ALL, age = FFLAge.ALL, race = FFLRace.ALL) {
 		const mod = ffl.module;
 		const ptr = mod._malloc(FFLiCharInfo_size);
+		mod.HEAPU8.fill(0, ptr, ptr + FFLiCharInfo_size);
 		mod._FFLiGetRandomCharInfo(ptr, gender, age, race);
 		const result = mod.HEAPU8.slice(ptr, ptr + FFLiCharInfo_size);
 		mod._free(ptr);
@@ -607,8 +611,8 @@ three = __toESM(three);
 		delete(id) {
 			const texture = this._textures.get(id);
 			if (texture) {
-				/** @type {Object<string, *>} */ texture.source = null;
-				/** @type {Object<string, *>} */ texture.mipmaps = null;
+				/** @type {Object<string, *>} */ texture["source"] = null;
+				/** @type {Object<string, *>} */ texture["mipmaps"] = null;
 				this._textures.delete(id);
 			}
 		}
@@ -765,8 +769,8 @@ three = __toESM(three);
 		/**
 		* Initializes FFL by copying the resource into heap and calling FFLInitRes.
 		* It will first wait for the Emscripten module to be ready.
-		* @param {Uint8Array|Response} resource - The FFL resource data. Use a Uint8Array
-		* if you have the raw bytes, or a fetch response containing the FFL resource file.
+		* @param {Parameters<FFL._loadDataIntoHeap>[0] | Promise<Parameters<FFL._loadDataIntoHeap>[0]>} resource -
+		* The FFL resource data.
 		* @param {Module|Promise<Module>|function(): Promise<Module>} moduleOrPromise - The Emscripten module
 		* by itself (window.Module when MODULARIZE=0), as a promise (window.Module() when MODULARIZE=1),
 		* or as a function returning a promise (window.Module when MODULARIZE=1).
@@ -788,17 +792,11 @@ three = __toESM(three);
 			let module;
 			if (typeof moduleOrPromise === "function") moduleOrPromise = moduleOrPromise();
 			module = moduleOrPromise instanceof Promise ? module = await moduleOrPromise : module = moduleOrPromise;
-			if (!module.calledRun && !module.onRuntimeInitialized) await new Promise((resolve) => {
-				/** If onRuntimeInitialized is not defined on module, add it. */
-				module.onRuntimeInitialized = () => {
-					resolve(null);
-				};
-			});
 			/** @type {FFLResourceDesc|null} */
 			let desc = null;
 			try {
 				if (resource instanceof Promise) resource = await resource;
-				const { pointer: heapPtr, size: heapSize } = await FFL._loadDataIntoHeap(resource, module);
+				const { pointer: heapPtr, size: heapSize } = FFL._loadDataIntoHeap(resource, module);
 				desc = {
 					pData: [0, 0],
 					size: [0, 0]
@@ -837,49 +835,29 @@ three = __toESM(three);
 			view.setUint32(12, obj.size[1], true);
 		}
 		/**
-		* Loads data from TypedArray or fetch response directly into Emscripten heap.
-		* If passed a fetch response, it streams it directly into memory and avoids copying.
-		* @param {ArrayBuffer|Uint8Array|Response} resource - The resource data.
-		* Use a Fetch response to stream directly, or a Uint8Array if you only have the raw bytes.
+		* Loads data directly into Emscripten heap.
+		* @param {ArrayBuffer|Uint8Array} resource - The resource data.
 		* @param {Module} module - The Emscripten module instance.
-		* @returns {Promise<{pointer: number, size: number}>} Pointer and size of the allocated heap memory.
-		* @throws {Error} resource must be a Uint8Array or fetch that can be streamed and has Content-Length.
+		* @returns The allocated heap memory.
+		* @throws {Error} resource must be a Uint8Array or ArrayBuffer.
 		* @private
 		*/
-		static async _loadDataIntoHeap(resource, module) {
-			let heapSize;
-			let heapPtr;
+		static _loadDataIntoHeap(resource, module) {
+			let size;
+			let pointer;
 			try {
 				if (resource instanceof ArrayBuffer) resource = new Uint8Array(resource);
 				if (resource instanceof Uint8Array) {
-					heapSize = resource.length;
-					heapPtr = module._malloc(heapSize);
-					module.HEAPU8.set(resource, heapPtr);
-				} else if (resource instanceof Response) {
-					if (!resource.ok) throw new Error(`_loadDataIntoHeap: Failed to fetch resource at URL = ${resource.url}, response code = ${resource.status}`);
-					if (!resource.body) throw new Error(`_loadDataIntoHeap: Fetch response body is null (resource.body = ${resource.body})`);
-					const contentLength = resource.headers.get("Content-Length");
-					if (!contentLength) {
-						console.debug("_loadDataIntoHeap: Fetch response is missing Content-Length, falling back to reading as ArrayBuffer.");
-						return FFL._loadDataIntoHeap(await resource.arrayBuffer(), module);
-					}
-					heapSize = Number.parseInt(contentLength, 10);
-					heapPtr = module._malloc(heapSize);
-					const reader = resource.body.getReader();
-					let offset = heapPtr;
-					while (true) {
-						const { done, value } = await reader.read();
-						if (done) break;
-						module.HEAPU8.set(value, offset);
-						offset += value.length;
-					}
-				} else throw new TypeError("loadDataIntoHeap: type is not Uint8Array or Response");
+					size = resource.length;
+					pointer = module._malloc(size);
+					module.HEAPU8.set(resource, pointer);
+				} else throw new TypeError("loadDataIntoHeap: type is not Uint8Array or ArrayBuffer");
 				return {
-					pointer: heapPtr,
-					size: heapSize
+					pointer,
+					size
 				};
 			} catch (error) {
-				if (heapPtr) module._free(heapPtr);
+				pointer && module._free(pointer);
 				throw error;
 			}
 		}
@@ -1051,7 +1029,7 @@ three = __toESM(three);
 			* @readonly
 			* @public
 			*/
-			this.facelineColor = /* @__PURE__ */ new three.Color();
+			this.facelineColor = new three.Color();
 			/**
 			* Contains the CharInfo of the model.
 			* Changes to this will not be reflected whatsoever.
@@ -1076,9 +1054,7 @@ three = __toESM(three);
 			*/
 			this.meshes = new three.Group();
 			this._addCharModelMeshes(this._module);
-			const infoPtr = this._module._malloc(FFLAdditionalInfo_size);
-			if (this._module._FFLGetAdditionalInfo(infoPtr, 6, this._ptr, 0, false) === FFLResult.OK) this.facelineColor.fromArray(this._module.HEAPF32, (infoPtr + 56) / 4);
-			this._module._free(infoPtr);
+			this._model.setFacelineColor(this.facelineColor);
 			/**
 			* Favorite color, also used for hats and body.
 			* @readonly
@@ -1233,10 +1209,7 @@ three = __toESM(three);
 		* in which case CharModel.facelineColor should be used. Access .texture on this object to
 		* get a {@link THREE.Texture} from it. It becomes invalid if the CharModel is disposed.
 		*/
-		getFaceline() {
-			if (this._facelineTarget) return this._facelineTarget;
-			return null;
-		}
+		getFaceline = () => this._facelineTarget ?? null;
 		/**
 		* Gets the mask texture, or the texture containing facial
 		* features such as eyes, mouth, eyebrows, etc. This is wrapped
@@ -1248,10 +1221,7 @@ three = __toESM(three);
 		* Access .texture on this object to get a {@link THREE.Texture} from it.
 		* It becomes invalid if the CharModel is disposed.
 		*/
-		getMask(expression = this.expression) {
-			if (this._maskTargets && this._maskTargets[expression]) return this._maskTargets[expression];
-			return null;
-		}
+		getMask = (expression = this.expression) => this._maskTargets && this._maskTargets[expression] ? this._maskTargets[expression] : null;
 		/**
 		* Gets a vector in which to scale the body model for this CharModel.
 		* @returns {THREE.Vector3Like} Scale vector for the body model.
@@ -1273,15 +1243,13 @@ three = __toESM(three);
 		* The colorInfo object needed by SampleShaderMaterial.
 		* @public
 		*/
-		getColorInfo(isSpecial = false) {
-			return {
-				facelineColor: this.charInfo.faceColor,
-				favoriteColor: this.charInfo.favoriteColor,
-				hairColor: this.charInfo.hairColor,
-				beardColor: this.charInfo.beardColor,
-				pantsColor: isSpecial ? PantsColor.GoldSpecial : PantsColor.GrayNormal
-			};
-		}
+		getColorInfo = (isSpecial = false) => ({
+			facelineColor: this.charInfo.faceColor,
+			favoriteColor: this.charInfo.favoriteColor,
+			hairColor: this.charInfo.hairColor,
+			beardColor: this.charInfo.beardColor,
+			pantsColor: isSpecial ? PantsColor.GoldSpecial : PantsColor.GrayNormal
+		});
 		/**
 		* Serializes the CharModel data to FFLStoreData.
 		* @returns {Uint8Array} The exported FFLStoreData.
@@ -1290,6 +1258,19 @@ three = __toESM(three);
 		* @public
 		* @todo TODO: Can they edit the CharInfo to justify this method so they can get it out?
 		*/
+		getStoreData() {
+			const charInfoData = this.charInfoBytes;
+			const mod = this._module;
+			const charInfoInPtr = mod._malloc(FFLiCharInfo_size);
+			const storeDataOutPtr = mod._malloc(FFLStoreData_size);
+			mod.HEAPU8.set(charInfoData, charInfoInPtr);
+			const result = mod._FFLpGetStoreDataFromCharInfo(storeDataOutPtr, charInfoInPtr);
+			const storeData = mod.HEAPU8.slice(storeDataOutPtr, storeDataOutPtr + FFLStoreData_size);
+			mod._free(charInfoInPtr);
+			mod._free(storeDataOutPtr);
+			if (!result) throw new Error("getStoreData: Input data failed verification.");
+			return storeData;
+		}
 		/**
 		* The current expression for this CharModel.
 		* Read-only. Use setExpression to set the expression.
@@ -1307,7 +1288,7 @@ three = __toESM(three);
 			return this.charInfo.gender;
 		}
 		/** @private */
-		static FFLiCharModel_size = 2156;
+		static FFLiCharModel_size = 2408;
 		/**
 		* Used to index DrawParam array in FFLiCharModel.
 		* @private
@@ -1400,10 +1381,10 @@ three = __toESM(three);
 		* @private
 		*/
 		_getBoundingBox() {
-			const excludeFromBox = /* @__PURE__ */ new Set([FFLModulateType.SHAPE_MASK, FFLModulateType.SHAPE_GLASS]);
+			const excludeFromBox = /* @__PURE__ */ new Set([FFLModulateType.XLU_MASK, FFLModulateType.XLU_GLASS]);
 			const box = /* @__PURE__ */ new three.Box3();
 			for (const child of this.meshes.children) {
-				if (excludeFromBox.has(child.geometry.userData.modulateType)) continue;
+				if (excludeFromBox.has(child.geometry.userData["modulateType"])) continue;
 				box.expandByObject(child);
 			}
 			return box;
@@ -1461,13 +1442,13 @@ three = __toESM(three);
 	};
 	/** @type {Object<PantsColor, THREE.Color>} */
 	const pantsColors = {
-		[PantsColor.GrayNormal]: /* @__PURE__ */ new three.Color(4212558),
-		[PantsColor.BluePresent]: /* @__PURE__ */ new three.Color(2637946),
-		[PantsColor.RedRegular]: /* @__PURE__ */ new three.Color(7348245),
-		[PantsColor.GoldSpecial]: /* @__PURE__ */ new three.Color(12623920)
+		[PantsColor.GrayNormal]: /* @__PURE__ */ new three.Color(.2509804, .2745099, .30588239),
+		[PantsColor.BluePresent]: /* @__PURE__ */ new three.Color(.1568628, .2509804, .4705883),
+		[PantsColor.RedRegular]: /* @__PURE__ */ new three.Color(.43921569, .1254902, .0627451),
+		[PantsColor.GoldSpecial]: /* @__PURE__ */ new three.Color(.75294119, .627451, .1882353)
 	};
 	/** @package */
-	const FFLDrawParam_size = 104;
+	const FFLDrawParam_size = 128;
 	/** @package */
 	var CharModelAccessor = class {
 		/**
@@ -1485,39 +1466,29 @@ three = __toESM(three);
 			/** @public */
 			this.modelDesc = desc;
 		}
-		getCharInfo() {
-			return _unpackFFLiCharInfo(this._module.HEAPU8, this.ptr);
-		}
+		getCharInfo = () => _unpackFFLiCharInfo(this._module.HEAPU8, this.ptr);
 		/**
 		* Get the texture resolution.
 		* @returns {number} The texture resolution.
 		* @package
 		*/
-		getResolution() {
-			return this.modelDesc.resolution & 1073741823;
-		}
+		getResolution = () => this.modelDesc.resolution & 1073741823;
 		/**
 		* @returns {number} Pointer to charModelDesc.allExpressionFlag.
 		* @public
 		*/
-		getExpressionFlagPtr() {
-			return this.ptr + 288 + 4;
-		}
+		getExpressionFlagPtr = () => this.ptr + 288 + 4;
 		/**
 		* Returns the value for whether the CharModel was created without shapes.
 		* @returns {boolean} Whether the CharModel was created without shapes.
 		* @package
 		*/
-		isTexOnly() {
-			return (this.modelDesc.modelFlag & FFLModelFlag.NEW_MASK_ONLY) !== 0;
-		}
+		isTexOnly = () => (this.modelDesc.modelFlag & FFLModelFlag.NEW_MASK_ONLY) !== 0;
 		/**
 		* @returns {number} The current expression for this CharModel.
 		* @public
 		*/
-		getExpression() {
-			return this._dv.getUint32(312, true);
-		}
+		getExpression = () => this._module._FFLGetExpression(this.ptr);
 		getTempObjectPtr() {
 			return this._dv.getUint32(316, true);
 		}
@@ -1525,16 +1496,12 @@ three = __toESM(three);
 		* @returns {number} Pointer to pTextureTempObject->facelineTexture.
 		* @public
 		*/
-		getFacelineTempObjectPtr() {
-			return this.getTempObjectPtr() + 904;
-		}
+		getFacelineTempObjectPtr = () => this.getTempObjectPtr() + 904;
 		/**
 		* @returns {number} Pointer to pTextureTempObject->maskTextures.
 		* @public
 		*/
-		getMaskTempObjectPtr() {
-			return this.getTempObjectPtr();
-		}
+		getMaskTempObjectPtr = () => this.getTempObjectPtr();
 		/**
 		* @returns {Uint32Array} Array of pointers to DrawParams for each expression's mask.
 		* @public
@@ -1548,16 +1515,14 @@ three = __toESM(three);
 		* @param {number} shapeType - FFLiShapeType
 		* @returns {number} Pointer to the FFLDrawParam.
 		*/
-		getDrawParamPtr(shapeType) {
-			return this.ptr + 320 + FFLDrawParam_size * shapeType;
-		}
+		getDrawParamPtr = (shapeType) => this.ptr + 320 + FFLDrawParam_size * shapeType;
 		/**
 		* @returns {Uint32Array} Pointers to FFLiRenderTexture for each mask's expression.
 		* @public
 		*/
 		getMaskRenderTextures() {
 			const pRenderTextures = new Uint32Array(FFLExpression.MAX);
-			for (let i = 0; i < FFLExpression.MAX; i++) pRenderTextures[i] = this._dv.getUint32(1644 + 4 * i, true);
+			for (let i = 0; i < FFLExpression.MAX; i++) pRenderTextures[i] = this._dv.getUint32(1932 + 4 * i, true);
 			return pRenderTextures;
 		}
 		/**
@@ -1579,17 +1544,22 @@ three = __toESM(three);
 		* @public
 		*/
 		getPartsTransform() {
-			const array = new Float32Array(this._module.HEAPU8.buffer, this.ptr + 1960);
-			const getVec3 = (offset) => new three.Vector3().fromArray(array, offset);
+			const a = new Float32Array(this._module.HEAPU8.buffer, this.ptr + 2248);
+			const v = Array.from({ length: 7 }, () => new three.Vector3());
 			return {
-				hatTranslate: getVec3(0),
-				headFrontRotate: getVec3(3),
-				headFrontTranslate: getVec3(6),
-				headSideRotate: getVec3(9),
-				headSideTranslate: getVec3(12),
-				headTopRotate: getVec3(15),
-				headTopTranslate: getVec3(18)
+				hatTranslate: v[0].fromArray(a, 0),
+				headFrontRotate: v[1].fromArray(a, 3),
+				headFrontTranslate: v[2].fromArray(a, 6),
+				headSideRotate: v[3].fromArray(a, 9),
+				headSideTranslate: v[4].fromArray(a, 12),
+				headTopRotate: v[5].fromArray(a, 15),
+				headTopTranslate: v[6].fromArray(a, 18)
 			};
+		}
+		setFacelineColor(outColor) {
+			const infoPtr = this._module._malloc(FFLAdditionalInfo_size);
+			if (this._module._FFLGetAdditionalInfo(infoPtr, 6, this.ptr, 0, false) === FFLResult.OK) outColor.fromArray(this._module.HEAPF32, (infoPtr + 56) / 4);
+			this._module._free(infoPtr);
 		}
 	};
 	/** @typedef {FFLCharModelDesc|Array<FFLExpression>|FFLExpression|Uint32Array|null} CharModelDescOrExpressionFlag */
@@ -1818,6 +1788,7 @@ three = __toESM(three);
 				pIndexBuffer: view.getUint32(100, true)
 			};
 			this.cullMode = view.getUint32(84, true);
+			this.xform = new Float32Array(u8.buffer, u8.byteOffset + ptr + 104, 6);
 		}
 		/**
 		* Converts FFLDrawParam into a THREE.Mesh.
@@ -1835,13 +1806,7 @@ three = __toESM(three);
 			console.assert(this.primitiveParam.indexCount, "DrawParam.toMesh: Index count is 0, indicating shape is empty. Check that before it gets passed into this function.");
 			const geometry = DrawParam._bindDrawParamGeometry(this.attributeBuffers, this.primitiveParam, module);
 			if ("modifyBufferGeometry" in materialClass && typeof materialClass.modifyBufferGeometry === "function") materialClass.modifyBufferGeometry(this, geometry);
-			const side = [
-				three.DoubleSide,
-				three.FrontSide,
-				three.BackSide,
-				three.DoubleSide
-			][this.cullMode];
-			console.assert(side !== void 0, `DrawParam.toMesh: Unexpected value for FFLCullMode: ${this.cullMode}`);
+			const side = this.cullMode === 1 ? three.FrontSide : three.DoubleSide;
 			const texture = DrawParam._getTextureFromModulateParam(this.modulateParam, texManager);
 			const isFFLMaterial = matSupportsFFL(materialClass);
 			const params = DrawParam._applyModulateParam(this.modulateParam, module, isFFLMaterial);
@@ -1850,17 +1815,17 @@ three = __toESM(three);
 				map: texture,
 				...params
 			};
-			if (geometry.attributes.tangent === void 0 && "useSpecularModeBlinn" in materialClass.prototype)
+			if (geometry.attributes["tangent"] === void 0 && "useSpecularModeBlinn" in materialClass.prototype)
  /** @type {import('./materials/FFLShaderMaterial.js').FFLShaderMaterialParameters} */
 			materialParam.useSpecularModeBlinn = true;
 			const material = new materialClass(materialParam);
 			const mesh = new three.Mesh(geometry, material);
-			const pMtx = this.primitiveParam.pAdjustMatrix;
-			if (pMtx !== 0) DrawParam._applyAdjustMatrixToMesh(pMtx, mesh, module.HEAPF32);
+			mesh.scale.fromArray(this.xform, 0);
+			mesh.position.fromArray(this.xform, 3);
 			if (mesh.geometry.userData) {
-				mesh.geometry.userData.modulateMode = this.modulateParam.mode;
-				mesh.geometry.userData.modulateType = this.modulateParam.type;
-				mesh.geometry.userData.modulateColor = params.color instanceof three.Color ? [
+				mesh.geometry.userData["modulateMode"] = this.modulateParam.mode;
+				mesh.geometry.userData["modulateType"] = this.modulateParam.type;
+				mesh.geometry.userData["modulateColor"] = params.color instanceof three.Color ? [
 					params.color.r,
 					params.color.g,
 					params.color.b,
@@ -1871,7 +1836,7 @@ three = __toESM(three);
 					1,
 					1
 				];
-				mesh.geometry.userData.cullMode = this.cullMode;
+				mesh.geometry.userData["cullMode"] = this.cullMode;
 			}
 			return mesh;
 		}
@@ -1925,9 +1890,9 @@ three = __toESM(three);
 			const texture = textureManager.get(texturePtr);
 			console.assert(texture, `_getTextureFromModulateParam: Texture not found for ${texturePtr}.`);
 			if ((/* @__PURE__ */ new Set([
-				FFLModulateType.SHAPE_FACELINE,
-				FFLModulateType.SHAPE_CAP,
-				FFLModulateType.SHAPE_GLASS
+				FFLModulateType.OPA_FACELINE,
+				FFLModulateType.OPA_CAP,
+				FFLModulateType.XLU_GLASS
 			])).has(modulateParam.type)) {
 				texture.wrapS = three.MirroredRepeatWrapping;
 				texture.wrapT = three.MirroredRepeatWrapping;
@@ -1947,13 +1912,13 @@ three = __toESM(three);
 		* @private
 		*/
 		static _getBlendOptionsFromModulateType(modulateType, modulateMode) {
-			if (modulateMode !== 0 && modulateType >= FFLModulateType.SHAPE_MAX && modulateType <= FFLModulateType.MOLE) return {
+			if (modulateMode !== 0 && modulateType >= FFLModulateType.SHAPE_MAX && modulateType <= FFLModulateType.MASK_MOLE) return {
 				blending: three.CustomBlending,
 				blendSrc: three.OneMinusDstAlphaFactor,
 				blendSrcAlpha: three.SrcAlphaFactor,
 				blendDst: three.DstAlphaFactor
 			};
-			else if (modulateMode !== 0 && modulateType >= FFLModulateType.FACE_MAKE && modulateType <= FFLModulateType.FILL) return {
+			else if (modulateMode !== 0 && modulateType >= FFLModulateType.FACELINE_MAKE && modulateType <= FFLModulateType.MASK_ALPHA_CLEAR) return {
 				blending: three.CustomBlending,
 				blendSrc: three.SrcAlphaFactor,
 				blendDst: three.OneMinusSrcAlphaFactor,
@@ -1974,7 +1939,7 @@ three = __toESM(three);
 		static _applyModulateParam(modulateParam, module, forFFLMaterial = true) {
 			const f32 = module.HEAPF32;
 			const color = modulateParam.pColorR ? _getFFLColor(f32, modulateParam.pColorR) : null;
-			const transparent = modulateParam.type >= FFLModulateType.SHAPE_MASK;
+			const transparent = modulateParam.type >= FFLModulateType.XLU_MASK;
 			const lightEnable = !(modulateParam.type >= FFLModulateType.SHAPE_MAX && modulateParam.mode !== FFLModulateMode.CONSTANT);
 			/** Do not include the parameters if forFFLMaterial is false. */
 			const modulateModeType = forFFLMaterial ? {
@@ -1992,18 +1957,6 @@ three = __toESM(three);
 			modulateParam.pColorG && (param.colorG = _getFFLColor(f32, modulateParam.pColorG));
 			modulateParam.pColorB && (param.colorB = _getFFLColor(f32, modulateParam.pColorB));
 			return param;
-		}
-		/**
-		* Applies transformations in pAdjustMatrix within a FFLDrawParam to a mesh.
-		* @param {number} pMtx - Pointer to rio::Matrix34f.
-		* @param {THREE.Object3D} mesh - The mesh to apply transformations to.
-		* @param {Float32Array} heapF32 - HEAPF32 buffer view within {@link Module}.
-		* @private
-		*/
-		static _applyAdjustMatrixToMesh(pMtx, mesh, heapF32) {
-			const m = new Float32Array(heapF32.buffer, pMtx, 12);
-			mesh.scale.set(m[0], m[5], m[10]);
-			mesh.position.set(m[3], m[7], m[11]);
 		}
 	};
 	/** @package */
@@ -2111,11 +2064,11 @@ three = __toESM(three);
 	const ModelTexturesConverter = {
 		convModelTexturesToRGBA(charModel, renderer, materialTextureClass) {
 			const convertTextureForTypes = /* @__PURE__ */ new Set([
-				FFLModulateType.SHAPE_CAP,
-				FFLModulateType.SHAPE_NOSELINE,
-				FFLModulateType.SHAPE_GLASS
+				FFLModulateType.OPA_CAP,
+				FFLModulateType.XLU_NOSELINE,
+				FFLModulateType.XLU_GLASS
 			]);
-			for (const mesh of charModel.meshes.children) if (mesh.geometry.userData.modulateType !== void 0 && mesh.material.map && convertTextureForTypes.has(mesh.geometry.userData.modulateType)) {
+			for (const mesh of charModel.meshes.children) if (mesh.geometry.userData["modulateType"] !== void 0 && mesh.material.map && convertTextureForTypes.has(mesh.geometry.userData["modulateType"])) {
 				const target = this._texDrawRGBATarget(renderer, mesh.material, mesh.geometry.userData, materialTextureClass);
 				charModel._maskTargets.push(target);
 			}
@@ -2129,7 +2082,7 @@ three = __toESM(three);
 			const tex = material.map;
 			const texMat = new materialTextureClass({
 				map: tex,
-				modulateMode: userData.modulateMode,
+				modulateMode: userData["modulateMode"],
 				color: material.color,
 				side: three.DoubleSide,
 				lightEnable: false
@@ -2150,7 +2103,7 @@ three = __toESM(three);
 			/** @type {THREE.Texture} */ material.map.dispose();
 			material.map = target.texture;
 			material.color = /* @__PURE__ */ new three.Color(1, 1, 1);
-			userData.modulateMode = 1;
+			userData["modulateMode"] = 1;
 			return target;
 		},
 		async convModelTargetsToDataTex(charModel, renderer) {
@@ -2195,8 +2148,8 @@ three = __toESM(three);
 			/** @type {Object<string, THREE.IUniform>} */
 			const uniforms = { opacity: { value: 1 } };
 			const blankMatrix3 = { value: /* @__PURE__ */ new three.Matrix3() };
-			if (Number(three.REVISION) < 151) uniforms.uvTransform = blankMatrix3;
-			else uniforms.mapTransform = blankMatrix3;
+			if (Number(three.REVISION) < 151) uniforms["uvTransform"] = blankMatrix3;
+			else uniforms["mapTransform"] = blankMatrix3;
 			super({
 				vertexShader: `
 				#include <common>
@@ -2224,19 +2177,19 @@ three = __toESM(three);
 					#include <alphamap_fragment>
 #ifdef USE_MAP
 					if (modulateMode == 2) { // RGB_LAYERED
-						vec3 rgb = diffuse.rgb * pixel.r +
-									colorG.rgb * pixel.g +
-									colorB.rgb * pixel.b;
-						color = vec4(rgb, pixel.a);
+						vec3 c = diffuse.rgb * sampledDiffuseColor.r +
+								colorG.rgb * sampledDiffuseColor.g +
+								colorB.rgb * sampledDiffuseColor.b;
+						diffuseColor = vec4(c, sampledDiffuseColor.a);
 					} else if (modulateMode == 3) { // ALPHA
-						color = vec4(diffuse.rgb * pixel.r, pixel.r);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.r, sampledDiffuseColor.r);
 					} else if (modulateMode == 4) { // LUMINANCE_ALPHA (glass)
-						color = vec4(diffuse.rgb * pixel.g, pixel.r);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.g, sampledDiffuseColor.r);
 					} else if (modulateMode == 5) { // ALPHA_OPA (cap)
-						color = vec4(diffuse.rgb * pixel.r, 1.0);
+						diffuseColor = vec4(diffuse.rgb * sampledDiffuseColor.r, 1.0);
 					}
 
-					if (modulateMode != 0 && color.a == 0.0) { // != CONSTANT
+					if (modulateMode != 0 && diffuseColor.a == 0.0) { // != CONSTANT
 						discard; // Alpha discard for mask texture.
 					}
 #endif
@@ -2254,40 +2207,40 @@ three = __toESM(three);
 		}
 		/** @returns {THREE.Color|undefined} The color. */
 		get color() {
-			return this.uniforms.diffuse ? this.uniforms.diffuse.value : void 0;
+			return this.uniforms["diffuse"] ? this.uniforms["diffuse"].value : void 0;
 		}
 		set color(value) {
-			this.uniforms.diffuse = { value };
+			this.uniforms["diffuse"] = { value };
 		}
 		/** @returns {THREE.Color|undefined} colorG color if defined. */
 		get colorG() {
-			return this.uniforms.colorG ? this.uniforms.colorG.value : void 0;
+			return this.uniforms["colorG"] ? this.uniforms["colorG"].value : void 0;
 		}
 		set colorG(value) {
-			this.uniforms.colorG = { value };
+			this.uniforms["colorG"] = { value };
 		}
 		/** @returns {THREE.Color|undefined} colorB color if defined. */
 		get colorB() {
-			return this.uniforms.colorB ? this.uniforms.colorB.value : void 0;
+			return this.uniforms["colorB"] ? this.uniforms["colorB"].value : void 0;
 		}
 		set colorB(value) {
-			this.uniforms.colorB = { value };
+			this.uniforms["colorB"] = { value };
 		}
 		/** @returns {FFLModulateMode|null} The modulateMode value, or null if it is unset. */
 		get modulateMode() {
-			return this.uniforms.modulateMode ? this.uniforms.modulateMode.value : null;
+			return this.uniforms["modulateMode"] ? this.uniforms["modulateMode"].value : null;
 		}
 		/** @param {FFLModulateMode} value - The new modulateMode value. */
 		set modulateMode(value) {
-			this.uniforms.modulateMode = { value };
+			this.uniforms["modulateMode"] = { value };
 		}
 		/** @returns {THREE.Texture|null} The texture map, or null if it is unset. */
 		get map() {
-			return this.uniforms.map ? this.uniforms.map.value : null;
+			return this.uniforms["map"] ? this.uniforms["map"].value : null;
 		}
 		/** @param {THREE.Texture} value - The new texture map. */
 		set map(value) {
-			this.uniforms.map = { value };
+			this.uniforms["map"] = { value };
 		}
 	};
 	/**
@@ -2406,12 +2359,10 @@ three = __toESM(three);
 			return canvas;
 		},
 		_saveRendererState(renderer) {
-			const size = /* @__PURE__ */ new three.Vector2();
-			renderer.getSize(size);
 			return {
 				target: renderer.getRenderTarget(),
 				colorSpace: renderer.outputColorSpace,
-				size
+				size: renderer.getSize(/* @__PURE__ */ new three.Vector2())
 			};
 		},
 		_restoreRendererState(renderer, state) {

@@ -37,7 +37,7 @@ For more help, you can either examine the `ffl.js` source, or, generate document
 
 ### Importing as module
 
-This package isn't on npmjs.com, so install it from the repo instead: `npm install https://github.com/ariankordi/FFL.js#v2.2.2` (replacing v2.2.2 with whatever is latest)
+This package isn't on npmjs.com, so install it from the repo instead: `npm install https://github.com/ariankordi/FFL.js#v2.3.0` (replacing v2.3.0 with whatever is latest)
 
 For the browser, you have to use `<script type="module">`, as well as adding import maps.
 
@@ -52,8 +52,8 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 	<script type="importmap">
 		{
 			"imports": {
-				"FFL.js": "https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2",
-				"FFL.js/": "https://esm.sh/*gh/ariankordi/FFL.js@v2.2.2/"
+				"FFL.js": "https://esm.sh/*gh/ariankordi/FFL.js@v2.3.0",
+				"FFL.js/": "https://esm.sh/*gh/ariankordi/FFL.js@v2.3.0/"
 				"three": "https://esm.sh/three@0.180.0",
 				"three/": "https://esm.sh/three@0.180.0/",
 			}
@@ -82,7 +82,7 @@ For the browser, you have to use `<script type="module">`, as well as adding imp
 			// NOTE: You need to get AFLResHigh_2_3.dat from somewhere.
 			const ffl = await FFL.initWithResource(await (await fetch('../AFLResHigh_2_3.dat')).arrayBuffer(),
 				// If not using a CDN like esm.sh, then pass just "ModuleFFL" to CharModel directly.
-				ModuleFFL({locateFile: () => 'https://esm.sh/gh/ariankordi/FFL.js@v2.2.2/emscripten/ffl-emscripten.wasm'}));
+				ModuleFFL({locateFile: () => 'https://esm.sh/gh/ariankordi/FFL.js@v2.3.0/emscripten/ffl-emscripten.wasm'}));
 			/** Mii data from NNID: JasmineChlora */
 			const data = Uint8Array.fromHex('000d142a303f434b717a7b84939ba6b2bbbec5cbc9d0e2ea010d15252b3250535960736f726870757f8289a0a7aeb1');
 			const model = new CharModel(ffl, data, FFLCharModelDescDefault,
